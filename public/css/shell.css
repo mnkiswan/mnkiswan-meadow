@@ -1427,6 +1427,15 @@ body.tray-open .coach--line .line { -webkit-line-clamp: 3; }
   transform-origin: 20px 100%; }
 .together-menu[hidden], .together-menu > button[hidden] { display: none; }
 .together-menu.has-companion-moments { flex-wrap: wrap; width: min(300px, calc(100vw - 32px)); }
+.companion-wisdom {
+  width: min(230px, 62vw) !important;
+  height: auto !important;
+  border-radius: 14px !important;
+  padding: 8px 11px;
+  color: #4e3028;
+  font: 700 .9rem/1.32 var(--font-ui);
+  text-align: center;
+}
 .companion-ico { font-size: 1.45rem; line-height: 1; }
 .together-btn .glyph { color: #D6456A; }
 .gift-btn .gift-ico { font-size: 1.5rem; line-height: 1; }

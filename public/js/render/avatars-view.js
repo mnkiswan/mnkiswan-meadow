@@ -670,6 +670,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
     if (Object.hasOwn(EMOTE_ALIAS, kind)) kind = EMOTE_ALIAS[kind];
     const a = av.get(pid);
     if (!a || typeof kind !== 'string' || !Object.hasOwn(EMOTE_SVG, kind)) return;
+    a.bubble.classList.remove('companion-wisdom');
     a.bubble.innerHTML = `<svg viewBox="0 0 48 48" width="40" height="40" style="margin:4px">${EMOTE_SVG[kind]}</svg>`;
     a.bubble.style.display = 'block';
     a.bubbleUntil = clock + 2.2;
@@ -678,6 +679,17 @@ export function createAvatarsView(layers, overlay, toScreen) {
     const clip = Object.hasOwn(EMOTE_CLIP, kind) ? EMOTE_CLIP[kind] : null;
     if (Object.hasOwn(GESTURE_TIME, kind)) a.castGesture = { kind, at: clock };
     if (clip) playOnce(a, clip);
+  }
+
+  function companionSpeak(pid, words, duration) {
+    const a = av.get(pid);
+    if (!a?.companion || a.online) return false;
+    a.bubble.classList.add('companion-wisdom');
+    a.bubble.textContent = words;
+    a.bubble.style.display = 'block';
+    a.bubbleUntil = clock + duration / 1000;
+    if (!a.castGesture && !a.pose?.a) a.castGesture = { kind: 'talk', at: clock };
+    return true;
   }
 
   function companionMoment(pid, kind, { target, onArrival } = {}) {
@@ -1712,6 +1724,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
       } else if (a.plate.style.visibility !== 'hidden') a.plate.style.visibility = 'hidden';
       if (a.bubble.style.display !== 'none') {
         if (clock > a.bubbleUntil || !s || !s.visible) a.bubble.style.display = clock > a.bubbleUntil ? 'none' : a.bubble.style.display;
+        a.bubble.style.visibility = s?.visible ? 'visible' : 'hidden';
         if (s && s.visible) {
           const tf = `translate3d(${Math.round(s.x + 10)}px, ${Math.round(s.y - 30)}px, 0) translate(-50%, -100%)`;
           if (tf !== a.bubbleT) { a.bubble.style.transform = tf; a.bubbleT = tf; }
@@ -1796,6 +1809,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
       }
       syncPets(players);
     },
+    companionSpeak,
     companionMoment,
     companionBusy() { return Boolean(companionVisit); },
     setOnline(pid, online) {
@@ -1809,6 +1823,10 @@ export function createAvatarsView(layers, overlay, toScreen) {
       if (online) {
         if (companionVisit?.guest === a) finishCompanionVisit(false, false);
         a.companion = null;
+        if (a.bubble.classList.contains('companion-wisdom')) {
+          a.bubble.style.display = 'none';
+          if (a.castGesture?.kind === 'talk') a.castGesture = null;
+        }
       }
       else if (!a.self && !a.companion) a.companion = createCompanion();
       if (!online) {
