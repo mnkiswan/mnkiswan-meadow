@@ -64,8 +64,11 @@ export function createCompanionMoments({ store, view, controller, ui, hud }) {
         } else say(`${kind}.line`);
       },
     });
-    if (canStart) lastMoment = performance.now();
-    else if (!automatic) say('unavailable');
+    if (canStart) {
+      lastMoment = performance.now();
+      const focus = target ?? partner.pose(store.pid);
+      if (!automatic && focus) view.focus?.(focus.x, focus.z);
+    } else if (!automatic) say('unavailable');
   }
 
   const timer = setInterval(() => {
