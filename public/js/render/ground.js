@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 30873)
-Total output lines: 2194
-
 // Terrain, the painted ground, land ownership, water and the build grid (tech §10.2, visual-ux-juice §3.5,
 // §4.7, §4.9; GDD §2.1-2.4, §8.1). Owned by the render-world lane.
 //
@@ -663,7 +660,877 @@ function buildTerrain() {
 // sRGB hex -> a GLSL vec3 literal of the LINEAR colour, computed once here (the shader used pow(c, 2.2) on
 // constants per pixel: performance-04)
 const glslLin = (hex) => {
-  const c = new THREE.Color(hex);              // ColorManagem…12873 tokens truncated…e odd rock at ~0.6 of the forest's
+  const c = new THREE.Color(hex);              // ColorManagement: hex is sRGB, the components are linear
+  return `vec3( ${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)} )`;
+};
+// The lawn (visual-02): a meadow green, not neon; HSV saturation <= 0.55 at noon.
+/** G6 (graphics#7, release 1.0): the lawn's 1.5-3 m clump layer (linear multipliers, shadowed -> sunny grass). QA r1
+ *  R-02: a gentle swing behind a soft edge (HEAD-era 0.56-0.62 / 1.08-1.16, a 2x swing, read as camouflage). */
+export const LAWN_CLUMP = Object.freeze({ dark: Object.freeze([0.82, 0.85, 0.83]), light: Object.freeze([1.06, 1.07, 1.04]), size: 9, near: 50, far: 100 });
+/** G6: autumn on the lawn: the colour shift, the ochre drifts and the straw margins (HEAD 1.1/1.0/0.78, 0.6, 0.6): the
+ *  lawn stays a fresh autumn green (a measured 15 degrees greener than HEAD's mustard), the trees carry the season. */
+/** G5/G6: how much the lawn is quietened before the grade (HEAD 0.93; the grade's vibrance adds back). */
+export const LAWN_DESAT = 0.8;
+/** G6: the share of the 6-12 m tone regions in the lawn colour (HEAD 0.38). */
+export const LAWN_PATCH_K = 0.42;
+export const AUTUMN = Object.freeze({ warm: Object.freeze([0.88, 1.0, 1.06]), drift: 0.08, margin: 0.1 });
+export const LAWN = Object.freeze({ grassLit: '#91AF61', grassVar: '#779653', meadow: '#65804D', shade: '#486447',
+  path: '#D8B48E', sand: '#EEDABC', snow: '#F2F6FB', snowShade: '#B8C8E6' });
+
+const GROUND_PARS_V = /* glsl */`
+uniform sampler2D uNoise;
+uniform float uTime;
+varying vec3 vW;
+varying float vCloud;
+`;
+const GROUND_PARS = /* glsl */`
+uniform sampler2D uDetail;
+uniform sampler2D uNoise;
+uniform sampler2D uGroundMap;
+uniform float uTime;
+uniform float uGrid;
+uniform vec3 uGhost;
+uniform float uSeason;
+uniform float uWet;
+uniform float uPuddle;
+uniform float uRainNow;
+uniform float uNight;
+uniform float uGold;
+uniform float uCloudAmt;
+uniform float uWaterY;
+uniform vec3 uHaze;
+uniform vec4 uPads[ 10 ];
+uniform float uPadR[ 10 ];
+uniform float uPadOn[ 10 ];
+uniform vec4 uPondA;
+uniform vec4 uPondB;
+uniform vec4 uMeadow;
+uniform vec4 uTracks[ 11 ];
+uniform float uTrackOn[ 11 ];
+uniform vec4 uOval;
+uniform float uOvalOn;
+uniform vec3 uClumpDark;
+uniform vec3 uClumpLight;
+uniform vec3 uAutumnWarm;
+uniform float uAutumnDrift;
+uniform float uAutumnMargin;
+uniform float uLawnDesat;
+uniform float uPatchK;
+uniform float uClumpScale;
+uniform float uClumpNear;
+uniform float uClumpFar;
+varying vec3 vW;
+varying float vCloud;
+float hhPad( vec2 p, vec4 P, float r ) {
+  vec2 q = abs( p - P.xy ) - P.zw + r;
+  return length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - r;
+}
+vec3 hhDesat( vec3 c, float k ) { float l = dot( c, vec3( 0.3, 0.59, 0.11 ) ); return mix( vec3( l ), c, k ); }
+`;
+
+// The painted ground. Owned lawn (most of the screen) takes a short path: the wild / for-sale / hill / lane /
+// bank mixes only run where they can show (performance-04). Texture reads per pixel: ground map, two noise
+// scales, the detail texture (R blades, G pebbles for the paths) and its big-clump scale; cloud shadows come
+// from the vertex shader (they are 80 m blobs; the terrain is 8 m cells).
+const GROUND_FRAG = /* glsl */`
+{
+  vec2 wxz = vW.xz;
+  vec2 guv = wxz / ${W.toFixed(1)};
+  float inW = step( 0.0, guv.x ) * step( guv.x, 1.0 ) * step( 0.0, guv.y ) * step( guv.y, 1.0 );
+  vec4 gm = texture2D( uGroundMap, guv ) * inW;       // r footprint AO, g path, b owned, a for sale
+  // The 45-degree "plaid" (visual-after #2): value noise on a lattice aligned to the world axes lines its blotches up
+  // with the iso camera. Every lookup runs in its own rotated frame (27, 61, 113 degrees) and, above the low tier,
+  // through a slow 18 m domain warp, so no patch edge follows the grid or the camera.
+  #ifdef HH_GROUND_LOW
+    vec2 wq = wxz;
+  #else
+    vec2 wq = wxz + ( texture2D( uNoise, wxz * vec2( 0.0066, 0.0071 ) + 0.57 ).ga - 0.5 ) * 18.0;
+  #endif
+  vec4 nz = texture2D( uNoise, mat2( 0.891, 0.454, -0.454, 0.891 ) * wq / 72.0 );
+  vec2 dd = texture2D( uDetail, mat2( -0.391, 0.921, -0.921, -0.391 ) * wxz / 7.0 ).rg;
+  float det = dd.r;
+  #ifdef HH_GROUND_LOW
+    vec4 nz2 = nz.gbar;
+    float det2 = dd.g;
+    float det3 = 0.5;
+  #else
+    vec4 nz2 = texture2D( uNoise, mat2( 0.485, 0.875, -0.875, 0.485 ) * wq / 23.0 + 0.31 );
+    float det2 = dd.g;
+    float det3 = texture2D( uDetail, mat2( 0.891, -0.454, 0.454, 0.891 ) * wq / 19.0 + 0.25 ).r;   // big soft clumps, still visible zoomed out
+  #endif
+
+  const vec3 grassLit = ${glslLin(LAWN.grassLit)};
+  const vec3 grassVar = ${glslLin(LAWN.grassVar)};
+  const vec3 meadow = ${glslLin(LAWN.meadow)};
+  const vec3 shade = ${glslLin(LAWN.shade)};
+  const vec3 pathC = ${glslLin(LAWN.path)};
+  const vec3 sand = ${glslLin(LAWN.sand)};
+
+  // Lawn: two greens in soft macro patches (FV2's clover patches), a 4-8 m patch layer, mowing stripes.
+  float patchy = smoothstep( 0.3, 0.7, nz.r * 0.65 + nz2.g * 0.35 );
+  vec3 lawn = mix( grassVar, grassLit, patchy );
+  // RD-08 (QA wave 2): broad 6-12 m tone regions (shade #476B36, meadow #789746, dry #9DA05B) carry the variation; the
+  // fine blade layer below is quiet (the lawn read as a high-contrast mottle)
+  float pn = smoothstep( 0.18, 0.82, nz2.r * 0.62 + nz.g * 0.38 );
+  vec3 patchC = pn < 0.5 ? mix( ${glslLin('#476B36')}, ${glslLin('#789746')}, smoothstep( 0.0, 0.5, pn ) ) : mix( ${glslLin('#789746')}, ${glslLin('#9DA05B')}, smoothstep( 0.55, 1.0, pn ) );
+  lawn = mix( lawn, patchC * 1.1, uPatchK );          // G6: the tone regions' share (HEAD 0.38)
+  lawn = mix( lawn, shade * 1.1, smoothstep( 0.66, 0.84, nz2.r ) * 0.25 );
+  lawn *= 0.95 + 0.1 * nz.g;
+  // G5 (release 1.0): the tone-mapping grade now carries the saturation (vibrance weighted to quiet colours), so the
+  // lawn is quietened less here (HEAD 0.93, against the old flat Neutral)
+  lawn = hhDesat( lawn, uLawnDesat );
+  #ifndef HH_GROUND_LOW
+    // G6 (graphics#7): 0.5-1.5 m clumps of shadowed and sunny grass that survive at play distance (55-90 m), where the
+    // blade detail is sub-pixel: the lawn reads as grass, not a flat sheet. One more noise fetch, not on Low.
+    // unwarped (the warp stretched them into marbled streaks), three octaves of value noise: round soft clumps
+    float clump = smoothstep( 0.2, 0.8, texture2D( uNoise, mat2( -0.276, 0.961, -0.961, -0.276 ) * wxz * uClumpScale + 0.13 ).g );
+    // near the camera the blade detail is the texture and the clumps stay soft; they carry the lawn where the blades are
+    // sub-pixel (past ~60 m: the far view), and quieten at night (on a dark lawn they read as blotches)
+    lawn *= mix( vec3( 1.0 ), mix( uClumpDark, uClumpLight, clump ), ( 0.3 + 0.7 * smoothstep( uClumpNear, uClumpFar, length( vViewPosition ) ) ) * ( 1.0 - 0.6 * uNight ) );
+  #endif
+  #ifndef HH_GROUND_LOW
+    float st = smoothstep( 0.18, 0.32, abs( fract( wxz.x / 4.0 + 0.25 ) - 0.5 ) );
+    lawn *= 1.0 + 0.035 * ( st * 2.0 - 1.0 );
+  #endif
+  float owned = smoothstep( 0.25, 0.75, gm.b );
+  vec3 col = lawn;
+  // feathered 0.3-0.6 m edges, the width wandering +-15 % along the path (visual-after A8)
+  float pathAll = smoothstep( 0.3, 0.7, gm.g + ( nz2.b - 0.5 ) * 0.42 + ( nz.g - 0.5 ) * 0.3 );
+  if ( gm.b < 0.995 || gm.a > 0.005 ) {
+    // the farmable square's edge (forest floor inside, open ring outside) feathers over ~8 m behind a noisy line: a
+    // hard step drew a long straight diagonal across every view from the farm's edge
+    float fe = ( nz.g - 0.5 ) * 5.0;
+    float farmable = smoothstep( 12.0, 20.0, wxz.x + fe ) * smoothstep( 116.0, 108.0, wxz.x - fe ) * smoothstep( 12.0, 20.0, wxz.y - fe ) * smoothstep( 116.0, 108.0, wxz.y + fe );
+    // Wild meadow beyond the farm: deep, lush; the land for sale a touch quieter (saturation 0.92) behind a
+    // ragged, noise-warped edge, so the owned lawn pops and nothing reads as a decal (visual-01)
+    vec3 wild = mix( meadow * 0.92, grassVar * 0.86, 0.35 + nz2.r * 0.45 ) * ( 0.9 + 0.18 * nz.b );
+    wild = mix( wild, shade, smoothstep( 0.55, 0.85, nz.g ) * 0.4 );
+    vec3 forSale = mix( hhDesat( wild, 0.92 ), uHaze, 0.025 );
+    // later land is under the forest: forest floor
+    float hill = smoothstep( 0.6, 8.0, vW.y );
+    vec3 floorC = mix( wild * 0.9, shade * ( 0.82 + 0.25 * nz.r ), 0.55 + 0.3 * hill );
+    vec3 ring = mix( wild * 0.97, shade * ( 0.85 + 0.25 * nz.r ), hill * 0.85 );
+    vec3 outside = mix( ring, floorC, farmable );
+    float sale = smoothstep( 0.25, 0.75, gm.a + ( nz.g - 0.5 ) * 0.7 + ( nz2.b - 0.5 ) * 0.25 );
+    outside = mix( outside, forSale, sale );
+    // The world places (GDD §5.6-5.9): mown pads for the fair grounds, the jetty, the greenhouse and the mill (a
+    // touch drier than the farm lawn, trampled bare in patches at the fair), and the Hollow Meadow beyond the
+    // north-west edge, lush and starred with wild flowers until the Stone Bridge makes it farm land.
+    float padM = 0.0;
+    float fairM = 0.0;
+    for ( int i = 0; i < 10; i ++ ) {
+      float m = ( 1.0 - smoothstep( -1.2, 1.4, hhPad( wxz, uPads[ i ], uPadR[ i ] ) + ( nz2.b - 0.5 ) * 2.2 ) ) * uPadOn[ i ];
+      padM = max( padM, m );
+      if ( i == 0 ) fairM = m;
+    }
+    vec3 mown = lawn * vec3( 1.03, 1.0, 0.88 );
+    outside = mix( outside, mown, padM );
+    float meadowM = 1.0 - smoothstep( -2.0, 2.5, hhPad( wxz, vec4( uMeadow.xyz, uMeadow.w ), 4.0 ) + ( nz2.b - 0.5 ) * 3.0 );
+    if ( meadowM > 0.0 ) {
+      vec3 lush = mix( grassLit * 1.02, grassVar * 0.96, nz2.r ) * ( 0.92 + 0.12 * nz.b );
+      float speck = smoothstep( 0.7, 0.78, det ) * smoothstep( 0.35, 0.6, nz2.g );
+      vec3 bloomC = mix( ${glslLin('#FFE27A')}, ${glslLin('#FFF3E4')}, step( 0.5, fract( det3 * 7.0 ) ) );
+      lush = mix( lush, bloomC, speck * 0.75 );
+      outside = mix( outside, lush, meadowM );
+    }
+    #ifndef HH_GROUND_LOW
+      // the country lane and the sandy banks
+      float laneD = abs( wxz.y - ${ROAD_Z.toFixed(1)} - 1.2 * sin( wxz.x * 0.05 ) );
+      float lane = ( 1.0 - smoothstep( 2.0, 3.0, laneD + ( nz2.b - 0.5 ) * 1.2 ) ) * step( -60.0, wxz.x );
+      float bridgeD = abs( wxz.x - ${BRIDGE_X.toFixed(1)} );
+      lane = max( lane, ( 1.0 - smoothstep( 1.6, 2.6, bridgeD + ( nz2.b - 0.5 ) ) ) * step( ${ROAD_Z.toFixed(1)}, wxz.y ) * step( wxz.y, 200.0 ) );
+      pathAll = max( pathAll, lane * ( 1.0 - farmable ) );
+      // dirt tracks from the lane to the places, and the fair's trampled ground
+      float trk = 0.0;
+      for ( int i = 0; i < 11; i ++ ) {
+        if ( uTrackOn[ i ] < 0.5 ) continue;
+        vec2 pa = wxz - uTracks[ i ].xy; vec2 ba = uTracks[ i ].zw - uTracks[ i ].xy;
+        float hT = clamp( dot( pa, ba ) / dot( ba, ba ), 0.0, 1.0 );
+        trk = max( trk, 1.0 - smoothstep( 0.8, 1.5, length( pa - ba * hT ) + ( nz2.b - 0.5 ) * 0.9 ) );
+      }
+      // the Stable Paddock's oval riding track (wave 3): raked sand-brown dirt 3 m wide
+      if ( uOvalOn > 0.5 ) {
+        vec2 oq = ( wxz - uOval.xy ) / uOval.zw;
+        float od = abs( length( oq ) - 1.0 ) * min( uOval.z, uOval.w );
+        trk = max( trk, 1.0 - smoothstep( 1.2, 1.9, od + ( nz2.b - 0.5 ) * 0.6 ) );
+      }
+      float trampled = fairM * smoothstep( 0.58, 0.76, nz2.r * 0.55 + det2 * 0.25 + nz.g * 0.3 ) * 0.55;
+      pathAll = max( pathAll, max( trk, trampled ) * ( 1.0 - farmable ) );
+    #endif
+    float bank = 1.0 - smoothstep( uWaterY + 0.12, uWaterY + 0.4, vW.y + ( nz2.g - 0.5 ) * 0.18 );
+    // the ponds (wave 3) have soft mossy, muddy banks, not a sandy beach
+    float pe = min( length( ( wxz - uPondA.xy ) / uPondA.zw ), length( ( wxz - uPondB.xy ) / uPondB.zw ) );
+    vec3 bankC = mix( sand * ( 0.92 + 0.1 * nz.b ), mix( ${glslLin('#7E7A4A')}, ${glslLin('#5E7A3A')}, nz2.g ) * ( 0.9 + 0.15 * det ), 1.0 - smoothstep( 1.3, 1.5, pe ) );
+    outside = mix( outside, bankC, bank * ( 1.0 - farmable ) );
+    col = mix( outside, lawn, owned );
+  }
+  // Worn dirt paths with pebbles (the detail texture's G channel); the soft aprons trodden in front of doors, gates and
+  // troughs (a partial path value) are darker worn earth #B49A69 (RD-08)
+  vec3 dirt = mix( ${glslLin('#B49A69')}, pathC, smoothstep( 0.55, 0.95, gm.g ) ) * ( 0.86 + 0.2 * nz2.b ) * ( 0.9 + 0.2 * det2 );
+  col = mix( col, dirt, pathAll );
+  // Painted blade detail, stronger on grass than on dirt (RD-08: quieter, the tone regions above carry the variation)
+  col *= mix( ( 0.85 + 0.3 * det ) * ( 0.92 + 0.16 * det3 ), 1.0, pathAll );
+  // Soft contact AO under every placed object.
+  col *= 1.0 - 0.42 * gm.r;
+  // Drifting cloud shadows (per vertex: they are 80 m wide and move slowly).
+  #ifndef HH_GROUND_LOW
+    col *= mix( 1.0, 0.8, smoothstep( 0.52, 0.74, vCloud ) * uCloudAmt );
+  #endif
+  // Seasons: spring's fresh light green starred with daisies, autumn ochre grass, winter snow; rain darkens and
+  // quietens; the moonlight grade; Golden Hour.
+  float spring = 1.0 - smoothstep( 0.4, 0.9, uSeason );
+  if ( spring > 0.0 ) {
+    vec3 fresh = hhDesat( col * vec3( 1.05, 1.08, 0.88 ) + vec3( 0.01, 0.014, 0.0 ), 0.94 );
+    float daisy = smoothstep( 0.74, 0.8, det ) * smoothstep( 0.45, 0.7, nz2.g ) * ( 1.0 - pathAll );
+    fresh = mix( fresh, mix( vec3( 0.95, 0.95, 0.9 ), vec3( 1.0, 0.72, 0.82 ), step( 0.6, det3 ) ), daisy * 0.55 );
+    col = mix( col, fresh, spring * ( 1.0 - pathAll * 0.8 ) );
+  }
+  float autumn = smoothstep( 1.5, 2.0, uSeason ) * ( 1.0 - smoothstep( 2.6, 3.0, uSeason ) );
+  if ( autumn > 0.0 ) {
+    // autumn (RD-05): a drier, warmer lawn with drifts of ochre grass, straw on the margins (paths' edges, the wild
+    // land outside the farm, round every object's footprint)
+    float ochreP = smoothstep( 0.4, 0.75, nz.r * 0.55 + nz2.b * 0.45 );
+    // the final release (V-05): the lawn stays a lawn, a touch warmer, with ochre in drifts, not mustard wall to wall;
+    // release 1.0 (G6, graphics#7: still mustard on 70 % of the lawn): thin ochre drifts and straw margins, a lawn that
+    // stays green; the trees carry the season (world-uniforms.js)
+    vec3 autumnCol = mix( col * uAutumnWarm, ${glslLin('#B5B347')} * ( 0.45 + 0.25 * det ), ochreP * uAutumnDrift );
+    float margin = clamp( smoothstep( 0.05, 0.45, gm.g + ( nz2.b - 0.5 ) * 0.3 ) + ( 1.0 - owned ) * 0.6 + gm.r * 0.8, 0.0, 1.0 );
+    autumnCol = mix( autumnCol, ${glslLin('#C9B26E')} * ( 0.7 + 0.3 * det ), margin * uAutumnMargin );
+    col = mix( col, autumnCol, autumn * ( 1.0 - pathAll ) * 0.7 );
+  }
+  float winter = smoothstep( 2.5, 3.0, uSeason ) * ( 1.0 - smoothstep( 3.6, 4.0, uSeason ) );
+  if ( winter > 0.0 ) {
+    // snow, not cement (visual-24): bright snow, blue in the hollows and under things, paths still show at 50 %
+    float hollow = clamp( gm.r * 1.4 + ( 0.5 - det ) * 0.5 + ( 0.5 - nz2.g ) * 0.35, 0.0, 1.0 );
+    vec3 snowC = mix( ${glslLin(LAWN.snow)}, ${glslLin(LAWN.snowShade)}, hollow ) * ( 0.95 + 0.06 * det );
+    col = mix( col, snowC, winter * mix( 0.92, 0.5, pathAll ) );
+  }
+  if ( uWet > 0.0 ) {
+    col = mix( col, hhDesat( col, 0.8 ) * 0.7, uWet );                                   // rain reads as rain (visual-13)
+    // wave 4 (owner wish 12): puddles fill the low spots of the lawn (more on the paths) while it rains and dry after;
+    // the wet ground and the puddles take a sheen of the sky at grazing angles; the rain rings the puddles
+    vec3 hhUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
+    float hhFr = pow( 1.0 - clamp( dot( hhUp, normalize( vViewPosition ) ), 0.0, 1.0 ), 3.0 );
+    float hhPf = nz2.b * 0.55 + nz.b * 0.45 + gm.g * 0.16;
+    float hhPd = uPuddle > 0.0 ? smoothstep( 0.8 - 0.06 * uPuddle, 0.83 - 0.06 * uPuddle, hhPf ) * smoothstep( 0.05, 0.45, uPuddle ) * inW * ( 1.0 - gm.r ) : 0.0;
+    // the sheen: a little of the grey sky at grazing angles; a puddle: dark water with the sky's grey in it
+    col = mix( col, uHaze * 0.6, clamp( hhFr * uWet * 0.3, 0.0, 0.4 ) );
+    col = mix( col, mix( col * 0.42, uHaze * 0.5, 0.45 + 0.3 * hhFr ), hhPd * 0.85 );
+    if ( uRainNow > 0.01 && hhPd > 0.02 ) {
+      vec2 hhC = floor( wxz / 0.7 );
+      vec2 hhF = fract( wxz / 0.7 ) - 0.5;
+      float hhH = fract( sin( dot( hhC, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+      vec2 hhO = vec2( fract( hhH * 13.7 ), fract( hhH * 71.3 ) ) - 0.5;
+      float hhT = fract( uTime * ( 0.9 + 0.6 * hhH ) + hhH );
+      float hhR = length( hhF - hhO * 0.45 );
+      float hhRing = smoothstep( 0.035, 0.0, abs( hhR - hhT * 0.42 ) ) * ( 1.0 - hhT );
+      col += vec3( 0.75, 0.82, 0.9 ) * hhRing * 0.22 * hhPd * uRainNow;
+    }
+  }
+  // moonlight (RD-05): greens quieten toward a blue-lavender grey (#7889AD), never teal
+  // release 1.0 (G3): bluer, less violet than the old 0.92 / 0.88 / 1.12 (paths read violet), never teal (RD-05)
+  if ( uNight > 0.0 ) col = mix( col, vec3( dot( col, vec3( 0.3, 0.59, 0.11 ) ) ) * vec3( 0.92, 0.9, 1.12 ), uNight * 0.62 );
+  if ( uGold > 0.0 ) col = mix( col, col * vec3( 1.12, 1.05, 0.96 ), uGold * 0.35 );    // Golden Hour: the light does most of the work (RD-05)
+
+  // Build mode: the tile grid, full strength around the ghost, gone 5 tiles away (visual-25).
+  if ( uGrid > 0.0 ) {
+    vec2 tc = wxz / ${TILE_M.toFixed(1)};
+    vec2 f = fract( tc );
+    vec2 aa = fwidth( tc ) * 1.8;
+    vec2 gl = smoothstep( vec2( 0.0 ), aa, f ) * smoothstep( vec2( 0.0 ), aa, 1.0 - f );
+    float line = 1.0 - gl.x * gl.y;
+    float near = uGhost.z > 0.5 ? 1.0 - smoothstep( ${(2 * TILE_M).toFixed(1)}, ${(5 * TILE_M).toFixed(1)}, distance( wxz, uGhost.xy ) ) : 0.4;
+    col = mix( col, vec3( 1.0, 1.0, 0.92 ), line * uGrid * 0.16 * near * owned );   // quiet lines: the ghost's footprint leads (visual-after E9)
+  }
+  diffuseColor.rgb = col;
+}
+`;
+
+// three's PCF shadow is 5 Vogel-disk taps with a sqrt and a sin/cos each, on every shadow-receiving pixel; the
+// shadow map is static and 2048 px, so two hardware-PCF taps keep the soft edge for a fraction of the cost.
+// QA r3 R3-02: two taps on one diagonal leave the map's texels as stairs (a comb on phones), and the golden sun stretches
+// each texel 2.5x on the ground. Four taps on a rotated grid (no screen noise: visual-16's weave stays away); index.js
+// picks the taps per profile before the first frame (renderer.js PHONE_SHADOW_TAPS).
+// QA r4 R4-01: spread under a low sun, 4 taps sat 2.6-3 texels apart (each tap ramps over ~1): flat bands. Past
+// `wideAbove` texels the grid turned 45 degrees joins (8 taps; a branch on the uniform radius, no recompile at sunset),
+// and the spread stops at `maxRadius` (3.5: no band over 4 px on the porch at dusk; 4 left some, 4 taps at 3 left teeth).
+export const SHADOW_KERNEL = { taps: 2, wideAbove: 0, maxRadius: Infinity };
+export const SHADOW_WIDE = Object.freeze({ wideAbove: 3.05, maxRadius: 3.5 });
+export const shadowKernelKey = () => `t${SHADOW_KERNEL.taps === 4 ? 4 : 2}${SHADOW_KERNEL.taps === 4 && SHADOW_KERNEL.wideAbove > 0 ? `w${SHADOW_KERNEL.wideAbove}` : ''}`;
+export const SHADOW_TAPS = Object.freeze({
+  2: [[0.45, 0.28], [-0.45, -0.28]],
+  4: [[-0.25, -0.75], [0.75, -0.25], [0.25, 0.75], [-0.75, 0.25]],
+  wide: [[0.3536, -0.7071], [0.7071, 0.3536], [-0.3536, 0.7071], [-0.7071, -0.3536]],
+});
+const tapSum = (list) => list.map(([x, y]) => `texture( shadowMap, vec3( shadowCoord.xy + vec2( ${x}, ${y} ) * radius, shadowCoord.z ) )`).join(' + ');
+const LOOKUP = {
+  2: `shadow = ( ${tapSum(SHADOW_TAPS[2])} ) * 0.5;`,
+  4: `shadow = ( ${tapSum(SHADOW_TAPS[4])} ) * 0.25;`,
+  wide: (above) => `shadow = ${tapSum(SHADOW_TAPS[4])};\n`
+    + `\t\t\tif ( shadowRadius > ${Number(above).toFixed(2)} ) shadow = ( shadow + ${tapSum(SHADOW_TAPS.wide)} ) * 0.125;\n`
+    + '\t\t\telse shadow *= 0.25;',
+};
+const cheapChunks = new Map();          // taps -> the chunk ('' when three's changed)
+/** One object's blob shadow (mobile wave): an ellipse from the footprint centre stretched away from the sun, half
+ *  its length beyond the footprint; metres, `u` the unit shadow direction. Pure (tested). */
+export function blobShadow(o, w, d, height, sunDir) {
+  if (!sunDir || !(height > 0.6) || !(sunDir[1] > 0.05)) return null;
+  const hx = -sunDir[0]; const hz = -sunDir[2];
+  const hl = Math.hypot(hx, hz);
+  if (hl < 1e-4) return null;
+  const len = Math.min(8, height * (hl / sunDir[1]));         // the shadow's length on the ground, capped
+  const r = 0.5 * Math.max(w, d) * TILE_M;
+  const ux = hx / hl; const uz = hz / hl;
+  const cx = (o.x + w / 2) * TILE_M + ux * len * 0.5;
+  const cz = (o.z + d / 2) * TILE_M + uz * len * 0.5;
+  return { cx, cz, ux, uz, la: r + len * 0.5, lb: r * 0.95, k: Math.min(0.62, 0.3 + height * 0.06) };
+}
+
+export function cheapShadows(shader) {
+  const key = shadowKernelKey();
+  let chunk = cheapChunks.get(key);
+  if (chunk === undefined) {
+    const src = THREE.ShaderChunk.shadowmap_pars_fragment;
+    const look = SHADOW_KERNEL.taps !== 4 ? LOOKUP[2] : SHADOW_KERNEL.wideAbove > 0 ? LOOKUP.wide(SHADOW_KERNEL.wideAbove) : LOOKUP[4];
+    const out = src.replace(/float phi = interleavedGradientNoise[\s\S]*?\) \* 0\.2;/, look);
+    chunk = out === src ? '' : out;
+    cheapChunks.set(key, chunk);
+    if (!chunk) console.warn('cheapShadows: three changed its PCF chunk; keeping the 5-tap shadows');
+  }
+  if (chunk) shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', chunk);
+}
+
+let termChunk = null;
+/** QA r1 R-03: a surface turned away from the sun is in its own shadow. three draws back faces into the shadow map, so
+ *  such a surface is compared with ITSELF and the result flickers between lit and shadowed in diagonal bands (acne); a
+ *  plain Lambert hides it (no sun there), the wrap lighting (models.js) shows it on roofs and eaves, and the 2-tap
+ *  lookup lines it up into stripes. Past the terminator the sun's light is the shadowed amount and the map is not read
+ *  there; it blends in over N.L 0-0.3 (a thin roof the sun only skims, N.L 0.15-0.3, still striped at 0.15 with the
+ *  High tier's 2048 map and radius 3). For the statics' material (objects-view.js). */
+export function terminatorShadows(shader) {
+  if (termChunk === null) {
+    const src = THREE.ShaderChunk.lights_fragment_begin;
+    const out = src.replace(
+      /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( directionalShadowMap\[ i \][^;]*?vDirectionalShadowCoord\[ i \] \)) : 1\.0;/,
+      'directLight.color *= ( directLight.visible && receiveShadow ) ? mix( 1.0 - directionalLightShadow.shadowIntensity, $1,'
+      + ' smoothstep( 0.0, 0.3, dot( geometryNormal, directLight.direction ) ) ) : 1.0;');
+    termChunk = out === src ? '' : out;
+    if (!termChunk) console.warn('terminatorShadows: three changed its light loop; keeping the plain lookup');
+  }
+  if (termChunk) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', termChunk);
+}
+
+/** The occlusion fade's shared switch: index.js sets `moving` to 1 while the camera moves (RD-03). */
+export const OCCLUSION = { moving: { value: 0 } };
+
+/**
+ * Scenery (the forest, the overgrowth on land for sale) that stands between the camera and the OWNED farm steps
+ * aside: a WHOLE instance is hidden when the ground behind its crown (4.2 m above its root) is owned land, while the
+ * root itself is not (the farm's own fence and anything on the boundary never hide). The decision is per instance
+ * (every vertex computes it from the instance's root), so a tree is either drawn or not: at rest there is no screen-
+ * door "ghost" over the farm (RD-03, QA wave 2: the 4x4 Bayer fade stopped at 62 % and left a checkerboard crown over
+ * the fence). Only while the camera moves do trees in the transition band dither in and out. Shadows are unaffected.
+ */
+export function addOcclusionFade(material, groundMap) {
+  addShaderPatch(material, 'hh-occlude', (shader) => {
+    shader.uniforms.uOccMap = groundMap;
+    shader.uniforms.uOccMoving = OCCLUSION.moving;
+    const own = `
+      float hhOwnAt( vec2 p ) {
+        vec2 g = p / ${W.toFixed(1)};
+        return texture2D( uOccMap, g ).b * step( 0.0, g.x ) * step( g.x, 1.0 ) * step( 0.0, g.y ) * step( g.y, 1.0 );
+      }
+      // a soft owned field (5 taps over 1.6 m): the decision never flickers on a single texel
+      float hhOwnSoft( vec2 p ) {
+        return ( 2.0 * hhOwnAt( p ) + hhOwnAt( p + vec2( 1.6, 0.0 ) ) + hhOwnAt( p - vec2( 1.6, 0.0 ) )
+          + hhOwnAt( p + vec2( 0.0, 1.6 ) ) + hhOwnAt( p - vec2( 0.0, 1.6 ) ) ) / 6.0;
+      }`;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 hhOccW;\nvarying float hhOccI;\nuniform sampler2D uOccMap;\n${own}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          #ifdef USE_BATCHING
+            mat4 hhOccM = modelMatrix * batchingMatrix;
+          #else
+            mat4 hhOccM = modelMatrix;
+          #endif
+          hhOccW = ( hhOccM * vec4( transformed, 1.0 ) ).xyz;
+          vec3 hhRoot = ( hhOccM * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
+          vec3 hhCrown = hhRoot + vec3( 0.0, 4.2, 0.0 );
+          vec3 hhV = normalize( hhCrown - cameraPosition );
+          hhOccI = 0.0;
+          if ( hhV.y < -0.05 ) {
+            vec3 hhBehind = hhCrown + hhV * ( hhCrown.y / -hhV.y );
+            hhOccI = smoothstep( 0.15, 0.45, hhOwnSoft( hhBehind.xz ) ) * ( 1.0 - smoothstep( 0.05, 0.2, hhOwnSoft( hhRoot.xz ) ) );
+          }
+        }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uOccMoving;\nvarying vec3 hhOccW;\nvarying float hhOccI;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if ( hhOccI > 0.001 ) {
+          // at rest: drawn or not (no checker); while the camera moves the transition band dithers (4x4 Bayer)
+          float thr = 0.5;
+          if ( uOccMoving > 0.5 ) {
+            vec2 q = mod( floor( gl_FragCoord.xy ), 4.0 );
+            vec2 q1 = mod( q, 2.0 ); vec2 q2 = floor( q / 2.0 );
+            thr = ( 4.0 * ( q1.x * 2.0 + q1.y * 3.0 - 4.0 * q1.x * q1.y ) + ( q2.x * 2.0 + q2.y * 3.0 - 4.0 * q2.x * q2.y ) + 0.5 ) / 16.0;
+          }
+          if ( hhOccI > thr ) discard;
+        }`);
+  }, 'v2');
+  return material;
+}
+
+/** The same decision on the CPU (pure, tested): is an instance rooted at (x, z) metres hidden from a camera at `eye`
+ *  [x, y, z] metres, given ownedAt(x, z) -> 0..1? Mirrors the shader above (nearest taps instead of bilinear). */
+export function occludedAt(x, z, eye, ownedAt, rootY = 0) {
+  const soft = (px, pz) => (2 * ownedAt(px, pz) + ownedAt(px + 1.6, pz) + ownedAt(px - 1.6, pz) + ownedAt(px, pz + 1.6) + ownedAt(px, pz - 1.6)) / 6;
+  const cy = rootY + 4.2;
+  const vx = x - eye[0]; const vy = cy - eye[1]; const vz = z - eye[2];
+  const l = Math.hypot(vx, vy, vz);
+  if (vy / l >= -0.05) return 0;
+  const t = cy / -vy;
+  const bx = x + vx * t; const bz = z + vz * t;
+  return smoothstep(0.15, 0.45, soft(bx, bz)) * (1 - smoothstep(0.05, 0.2, soft(x, z)));
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Procedural little pieces: grass tufts, flowers, rustic boundary fence (canonical attribute set).
+function partsGeometry(parts) {
+  const pos = []; const nor = []; const col = []; const sway = []; const idx = [];
+  for (const p of parts) {
+    const base = pos.length / 3;
+    for (let i = 0; i < p.pos.length / 3; i++) {
+      pos.push(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]);
+      nor.push(...(p.nor ? p.nor.slice(i * 3, i * 3 + 3) : [0, 1, 0]));
+      const c = p.colAt ? p.colAt(i) : p.col;
+      col.push(c[0], c[1], c[2]);
+      sway.push(p.swayAt ? p.swayAt(i) : 0);
+    }
+    for (const k of p.idx) idx.push(base + k);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('sway', new THREE.Float32BufferAttribute(sway, 1));
+  g.setIndex(idx);
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
+const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+
+/** A wooden box (flat-shaded, 24 vertices) as a part. */
+function boxPart(w, h, d, cx, cy, cz, hex, shade = 1) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.translate(cx, cy, cz);
+  const c = lin(hex).map((v) => v * shade);
+  const p = g.getAttribute('position').array;
+  const n = g.getAttribute('normal').array;
+  // darker underside / sides for a painted look
+  return { pos: Array.from(p), nor: Array.from(n), idx: Array.from(g.getIndex().array),
+    colAt: (i) => { const ny = n[i * 3 + 1]; const k = ny > 0.5 ? 1.08 : ny < -0.5 ? 0.7 : 0.92; return c.map((v) => v * k); } };
+}
+
+/** A grass tuft: `n` blades fanning out, dark roots to light tips; sway rises with height squared. */
+function tuftGeometry(n, height, base, tip, flower = null) {
+  const parts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + hash2(i, n) * 0.8;
+    const lean = 0.3 + hash2(i, 3) * 0.35;
+    const h = height * (0.65 + hash2(i, 7) * 0.5);
+    const w = 0.09 + hash2(i, 9) * 0.06;
+    const cx = Math.cos(a); const cz = Math.sin(a);
+    const px = -cz * w; const pz = cx * w;
+    const tx = cx * lean * h; const tz = cz * lean * h;
+    const cb = lin(base); const ct = lin(tip);
+    parts.push({
+      pos: [px, 0, pz, -px, 0, -pz, tx, h, tz],
+      nor: [0, 1, 0, 0, 1, 0, 0, 1, 0],
+      idx: [0, 1, 2],
+      colAt: (k) => (k === 2 ? ct : cb),
+      swayAt: (k) => (k === 2 ? 1.1 : 0),
+    });
+  }
+  if (flower) {
+    const r = 0.13; const y = height * 0.95;
+    const pos = [0, y + 0.02, 0];
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; pos.push(Math.cos(a) * r, y, Math.sin(a) * r); }
+    const idx = [];
+    for (let k = 0; k < 5; k++) idx.push(0, 1 + ((k + 1) % 5), 1 + k);
+    const fc = lin(flower);
+    const cc = lin('#F7D24A');
+    parts.push({ pos, nor: new Array(18).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), idx, colAt: (k) => (k === 0 ? cc : fc), swayAt: () => 1.0 });
+    parts.push({ pos: [0.012, 0, 0, -0.012, 0, 0, 0, y, 0], nor: [0, 1, 0, 0, 1, 0, 0, 1, 0], idx: [0, 1, 2], col: lin('#4C9A3E'), swayAt: (k) => (k === 2 ? 1.0 : 0) });
+  }
+  return partsGeometry(parts);
+}
+
+/** Rustic post-and-rail fence pieces (one rail piece spans one tile edge = TILE_M metres along +x). */
+function fenceGeometries() {
+  const wood = '#C98B4E';
+  const post = partsGeometry([
+    boxPart(0.2, 1.05, 0.2, 0, 0.525, 0, wood, 0.92),
+    boxPart(0.24, 0.08, 0.24, 0, 1.07, 0, '#A86F3A'),
+  ]);
+  const rail = partsGeometry([
+    boxPart(TILE_M + 0.04, 0.12, 0.07, 0, 0.78, 0, wood, 1.05),
+    boxPart(TILE_M + 0.04, 0.12, 0.07, 0, 0.42, 0, wood, 1.0),
+  ]);
+  return { post, rail };
+}
+
+/** A flat five-point flower head (5 triangles) at (cx, y, cz). */
+function starHead(cx, y, cz, r, hex, centre = '#F7D24A') {
+  const pos = [cx, y + 0.01, cz];
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; pos.push(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r); }
+  const idx = [];
+  for (let k = 0; k < 5; k++) idx.push(0, 1 + ((k + 1) % 5), 1 + k);
+  const fc = lin(hex); const cc = lin(centre);
+  return { pos, nor: new Array(18).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), idx, colAt: (k) => (k === 0 ? cc : fc), swayAt: () => 0.8 };
+}
+/** A small faceted stone (an octahedron, 8 triangles) as a part. */
+function stonePart(r, sx, sy, sz, cx, cy, cz, hex) {
+  // three builds the polyhedra without an index (a toNonIndexed() here warned three times on every load: QA r1 R-01)
+  const g0 = new THREE.OctahedronGeometry(r, 0);
+  const g = g0.index ? g0.toNonIndexed() : g0;
+  g.scale(sx, sy, sz); g.translate(cx, cy, cz); g.computeVertexNormals();
+  const P = Array.from(g.getAttribute('position').array); const N = Array.from(g.getAttribute('normal').array); const c = lin(hex);
+  return { pos: P, nor: N, idx: P.map((_, k) => k).slice(0, P.length / 3), colAt: (k) => c.map((v) => v * (N[k * 3 + 1] > 0.5 ? 1.05 : 0.8)) };
+}
+/** Clover: a low leafy rosette with two round white / pink heads (Bee Glade's clover glade). ~22 triangles. */
+function cloverGeometry() {
+  const parts = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + hash2(i, 31) * 0.5;
+    const r = 0.12 + hash2(i, 32) * 0.06;
+    const cx = Math.cos(a) * r; const cz = Math.sin(a) * r; const w = 0.08;
+    parts.push({ pos: [cx - w, 0.07, cz - w, cx + w, 0.07, cz - w, cx + w, 0.09, cz + w, cx - w, 0.09, cz + w], nor: new Array(12).fill(0).map((_, k) => (k % 3 === 1 ? 1 : 0)),
+      idx: [0, 2, 1, 0, 3, 2], col: lin(i % 2 ? '#5E9A3C' : '#4E8A35'), swayAt: () => 0.2 });
+  }
+  for (let k = 0; k < 2; k++) {
+    const cx = k ? 0.09 : -0.03; const cz = k ? 0.05 : -0.04; const y = 0.2 + k * 0.03;
+    parts.push(starHead(cx, y, cz, 0.06, k ? '#F2B6CF' : '#F7F3E6', k ? '#E89AB8' : '#EDE6D0'));
+    parts.push({ pos: [0.01 + cx, 0, cz, -0.01 + cx, 0, cz, cx, y, cz], nor: [0, 1, 0, 0, 1, 0, 0, 1, 0], idx: [0, 1, 2], col: lin('#4C8A35'), swayAt: (i) => (i === 2 ? 0.8 : 0) });
+  }
+  return partsGeometry(parts);
+}
+/** Pebbles: three small warm-grey stones half sunk in the grass (Goat Rocks, Olive Terrace). 24 triangles. */
+function pebbleGeometry() {
+  const parts = [];
+  for (let i = 0; i < 3; i++) {
+    const a = hash2(i, 41) * Math.PI * 2; const r = 0.08 + hash2(i, 42) * 0.22;
+    parts.push(stonePart(0.08 + hash2(i, 43) * 0.07, 1.25, 0.55, 1, Math.cos(a) * r, 0.015, Math.sin(a) * r, ['#B8B0A2', '#A39A8A', '#C9C0AE'][i % 3]));
+  }
+  return partsGeometry(parts);
+}
+/** Fallen maple leaves: five flat six-point leaves in red, copper and gold (Maple Ridge, all year). 30 triangles. */
+function leafLitterGeometry() {
+  const parts = [];
+  const C = ['#C8452E', '#E0703A', '#B83A2A', '#E8A23C', '#D35A2C'];
+  for (let i = 0; i < 5; i++) {
+    const a = hash2(i, 51) * Math.PI * 2; const r = hash2(i, 52) * 0.42;
+    const cx = Math.cos(a) * r; const cz = Math.sin(a) * r; const y = 0.025 + i * 0.002;
+    const rot = hash2(i, 53) * Math.PI * 2; const sc = 0.08 + hash2(i, 54) * 0.05;
+    const pos = [cx, y, cz];
+    for (let k = 0; k < 6; k++) { const t = rot + (k / 6) * Math.PI * 2; const rr = sc * (k % 2 ? 0.6 : 1.25); pos.push(cx + Math.cos(t) * rr, y, cz + Math.sin(t) * rr); }
+    const idx = [];
+    for (let k = 0; k < 6; k++) idx.push(0, 1 + ((k + 1) % 6), 1 + k);
+    parts.push({ pos, nor: new Array(21).fill(0).map((_, k) => (k % 3 === 1 ? 1 : 0)), idx, col: lin(C[i % C.length]) });
+  }
+  return partsGeometry(parts);
+}
+/** Mushrooms: two cream stalks under a brown and a red cap (Pig Woods' truffle ground, the Walnut Grove). ~36 triangles. */
+function mushroomGeometry() {
+  const parts = [];
+  for (let i = 0; i < 2; i++) {
+    const cx = i ? 0.11 : 0; const cz = i ? 0.06 : 0; const h = 0.11 + i * 0.05;
+    const st = new THREE.CylinderGeometry(0.025, 0.035, h, 4, 1, true).toNonIndexed();
+    st.translate(cx, h / 2, cz);
+    const cap = new THREE.ConeGeometry(0.08 + i * 0.03, 0.06, 6).toNonIndexed();
+    cap.translate(cx, h + 0.02, cz);
+    for (const [g, hex] of [[st, '#F1E6CF'], [cap, i ? '#C8452E' : '#9C6A3E']]) {
+      g.computeVertexNormals();
+      const P = Array.from(g.getAttribute('position').array);
+      parts.push({ pos: P, nor: Array.from(g.getAttribute('normal').array), idx: P.map((_, k) => k).slice(0, P.length / 3), col: lin(hex) });
+    }
+  }
+  return partsGeometry(parts);
+}
+/** The parcel ground's small geometries, built as createGround builds them (tests: no three.js warning on any load). */
+export const parcelGroundGeometries = () => ({ clover: cloverGeometry(), pebbles: pebbleGeometry(), leaves: leafLitterGeometry(),
+  mushrooms: mushroomGeometry() });
+
+/**
+ * Each parcel's own ground (wave 3, GDD §3.9 "reveals"): on land the farm owns, about `share` of the scattered tufts
+ * become the parcel's character. Kinds index the tuft list in createGround: 1 tall grass, 2 cream flower, 3 buttercup,
+ * 4 pink flower, 5 clover, 6 poppy, 7 pebbles, 8 maple leaves, 9 mushrooms.
+ */
+export const PARCEL_GROUND = Object.freeze({
+  cow_hill: Object.freeze({ share: 0.3, kinds: Object.freeze([5]) }),
+  sunflower_rise: Object.freeze({ share: 0.3, kinds: Object.freeze([3, 3, 2]) }),
+  bee_glade: Object.freeze({ share: 0.62, kinds: Object.freeze([5, 5, 5, 4]) }),
+  fair_lane: Object.freeze({ share: 0.4, kinds: Object.freeze([2, 2, 3]) }),
+  riverbank: Object.freeze({ share: 0.35, kinds: Object.freeze([3, 1]) }),
+  pig_woods: Object.freeze({ share: 0.5, kinds: Object.freeze([9, 9, 1]) }),
+  willow_pond: Object.freeze({ share: 0.5, kinds: Object.freeze([3, 3, 1, 2]) }),
+  goat_rocks: Object.freeze({ share: 0.55, kinds: Object.freeze([7, 7, 4]) }),
+  stable_paddock: Object.freeze({ share: 0.45, kinds: Object.freeze([1, 1, 2]) }),
+  walnut_grove: Object.freeze({ share: 0.45, kinds: Object.freeze([9, 1, 2]) }),
+  olive_terrace: Object.freeze({ share: 0.5, kinds: Object.freeze([7, 4, 2]) }),
+  maple_ridge: Object.freeze({ share: 0.6, kinds: Object.freeze([8, 8, 8, 1]) }),
+  sunset_hill: Object.freeze({ share: 0.55, kinds: Object.freeze([6, 6, 3]) }),
+});
+const PARCEL_GROUND_LIST = Object.keys(PARCEL_GROUND).map((k) => PARCEL_GROUND[k]);
+const PARCEL_GROUND_IDS = Object.keys(PARCEL_GROUND);
+
+/** Per tile of the world: 1 + the PARCEL_GROUND index of the OWNED parcel covering it, else 0 (pure). Wave 5: the
+ *  characters belong to the old small parcels; each keeps its ground once its land is owned, whichever row owns it. */
+export function parcelGround(expansionIds) {
+  const t = new Uint8Array(N * N);
+  const owned = ownedLand(expansionIds || []);
+  for (const id of PARCEL_GROUND_IDS) {
+    const e = CONTENT.expansions.get(id);
+    if (!e || !owned.has(id)) continue;
+    fill(t, e.rects, PARCEL_GROUND_IDS.indexOf(id) + 1);
+  }
+  return t;
+}
+
+// ---------------------------------------------------------------------------------------------------
+const TUFTS = { high: 3600, medium: 2000, low: 700 };
+
+export function createGround(layers, { scenery = null, quality = 'high' } = {}) {
+  const tex = { detail: makeDetailTexture(), noise: makeNoiseTexture() };
+  // groundMap: 256 x 256 over the 128 m world (0.5 m texels): r AO, g path, b owned, a for sale.
+  const GM = 256;
+  const gmData = new Uint8Array(GM * GM * 4);
+  const groundMap = new THREE.DataTexture(gmData, GM, GM, THREE.RGBAFormat);
+  groundMap.magFilter = THREE.LinearFilter;
+  groundMap.minFilter = THREE.LinearFilter;
+  groundMap.needsUpdate = true;
+
+  const U = {
+    uDetail: { value: tex.detail }, uNoise: { value: tex.noise }, uGroundMap: { value: groundMap },
+    uGrid: { value: 0 }, uCloudAmt: { value: 0.35 }, uWaterY: { value: WATER_Y },
+    uHaze: { value: new THREE.Color('#D6F1FF') }, uGhost: { value: new THREE.Vector3(0, 0, 0) },
+    uPuddle: { value: 0 }, uRainNow: { value: 0 },                     // wave 4: the rain's puddles and rings (setRain)
+    uPads: { value: [...PAD_KEYS.map((k) => PLACES[k].pad), ...Object.values(MOWN_PADS)].map((p) => new THREE.Vector4(...p.slice(0, 4))) },
+    uPadR: { value: [...PAD_KEYS.map((k) => PLACES[k].pad), ...Object.values(MOWN_PADS)].map((p) => p[4]) },
+    // the M1b places are always mown; the M2 pads only once their expansion (or project) is the farm's (setFeatures)
+    uPadOn: { value: [...PAD_KEYS, ...Object.keys(MOWN_PADS)].map((k, i) => (i < 5 ? 1 : 0)) },
+    uPondA: { value: new THREE.Vector4(POND.x, POND.z, POND.rx, POND.rz) },
+    uPondB: { value: new THREE.Vector4(ORCHARD_POND.x, ORCHARD_POND.z, ORCHARD_POND.rx, ORCHARD_POND.rz) },
+    uMeadow: { value: new THREE.Vector4(...PLACES.meadow.pad.slice(0, 4)) },
+    uTracks: { value: [...TRACKS, ...FEATURE_TRACKS].map((t) => new THREE.Vector4(t[0], t[1], t[2], t[3])) },
+    uTrackOn: { value: [...TRACKS.map(() => 1), ...FEATURE_TRACKS.map(() => 0)] },
+    uOval: { value: new THREE.Vector4(RIDING.x, RIDING.z, RIDING.rx, RIDING.rz) },
+    uOvalOn: { value: 0 },
+    // G6 (release 1.0): the lawn's clump layer and autumn (uniforms, so look-dev can tune them without a recompile)
+    uClumpDark: { value: new THREE.Vector3(...LAWN_CLUMP.dark) }, uClumpLight: { value: new THREE.Vector3(...LAWN_CLUMP.light) },
+    uAutumnWarm: { value: new THREE.Vector3(...AUTUMN.warm) }, uAutumnDrift: { value: AUTUMN.drift }, uAutumnMargin: { value: AUTUMN.margin },
+    uLawnDesat: { value: LAWN_DESAT }, uPatchK: { value: LAWN_PATCH_K }, uClumpScale: { value: 1 / LAWN_CLUMP.size },
+    uClumpNear: { value: LAWN_CLUMP.near }, uClumpFar: { value: LAWN_CLUMP.far },
+  };
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, U, { uTime: WORLD.uTime, uSeason: WORLD.uSeason, uWet: WORLD.uWet, uNight: WORLD.uNight, uGold: WORLD.uGold });
+    // wave 4 (owner wish 11): the nearest lamps light the ground at night (models.js LAMPS)
+    for (const k of ['uLampPos', 'uLampR', 'uLampColor', 'uLampK']) shader.uniforms[k] = LOOK[k];
+    gradeUniforms(shader.uniforms);                  // G5: the tone-mapping chunk's grade (renderer.js)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${GROUND_PARS_V}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+        vCloud = texture2D( uNoise, vW.xz * 0.0042 + uTime * vec2( 0.0021, 0.0011 ) ).a;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${GROUND_PARS}\n${LAMPS_PARS}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${GROUND_FRAG}`)
+      .replace('#include <opaque_fragment>', `${LAMPS_FRAG}\n#include <opaque_fragment>`);
+    cheapShadows(shader);
+  };
+  mat.customProgramCacheKey = () => `hh-ground-v15-${mat.defines && 'HH_GROUND_LOW' in mat.defines ? 'low' : 'full'}-${shadowKernelKey()}`;
+  const groundTier = (qt) => {
+    mat.defines = qt === 'low' ? { HH_GROUND_LOW: '' } : {};
+    mat.needsUpdate = true;
+  };
+  groundTier(quality);
+  const terrain = new THREE.Mesh(buildTerrain(), mat);
+  terrain.name = 'terrain';
+  terrain.receiveShadow = true;
+  terrain.matrixAutoUpdate = false;
+  // drawn after the opaque world (renderOrder 1; the sky is 2): the costly ground shader never runs under a
+  // building, a crop or a tree (early depth rejection, performance-04)
+  terrain.renderOrder = 1;
+  layers.terrain.add(terrain);
+
+  const water = createWater(layers.terrain);
+
+  // Grass tufts and wild flowers (instanced, swaying, cursor-parted).
+  const tuftMat = models.createMaterial({ side: THREE.DoubleSide });
+  addSway(tuftMat, { stiffness: 0.8, push: 1.3 });
+  addFoliageTint(tuftMat, { autumn: 0.75 });   // RD-05: the grass turns with the trees
+  addShaderPatch(tuftMat, 'hh-shadow2', cheapShadows, shadowKernelKey);
+  // grass in the lawn's own palette (visual-02), one flower (cream or butter yellow) per ~6 tufts
+  // (the flower kinds have room for Farm Beauty's extra wild flowers and the Hollow Meadow: `room`)
+  const tuftKinds = [
+    { geo: tuftGeometry(7, 0.6, '#3F6B2E', '#93BE5E'), share: 0.58, room: 0.58 },
+    { geo: tuftGeometry(9, 0.8, '#355F27', '#84B452'), share: 0.25, room: 0.25 },
+    { geo: tuftGeometry(6, 0.55, '#3F6B2E', '#93BE5E', '#FFF3C4'), share: 0.09, room: 0.3 },
+    { geo: tuftGeometry(6, 0.5, '#3F6B2E', '#93BE5E', '#FFD76A'), share: 0.08, room: 0.3 },
+    // pink and lavender wild flowers: only in the Hollow Meadow and the Farm Beauty flowers (no share in the meadow
+    // scatter)
+    { geo: tuftGeometry(6, 0.55, '#3F6B2E', '#93BE5E', '#F4A6C4'), share: 0, room: 0.18 },
+    // wave 3 (M2): each parcel's own ground (PARCEL_GROUND): clover heads, poppies, pebbles, fallen maple leaves and
+    // mushrooms, only on land the farm owns (a kind with no instance draws nothing)
+    { geo: cloverGeometry(), share: 0, room: 0.14 },
+    { geo: tuftGeometry(5, 0.62, '#3F6B2E', '#93BE5E', '#E2483A'), share: 0, room: 0.1 },
+    { geo: pebbleGeometry(), share: 0, room: 0.1 },
+    { geo: leafLitterGeometry(), share: 0, room: 0.1 },
+    { geo: mushroomGeometry(), share: 0, room: 0.07 },
+  ];
+  let tuftCap = TUFTS[quality] || TUFTS.high;
+  const tuftMeshes = tuftKinds.map((k) => {
+    const m = new THREE.InstancedMesh(k.geo, tuftMat, Math.ceil(TUFTS.high * k.room) + 8);
+    m.count = 0;
+    m.frustumCulled = false;
+    m.receiveShadow = true;
+    m.name = 'tufts';
+    layers.ground.add(m);
+    return m;
+  });
+  // Candidate spots: deterministic, over the farm and the near ring (never on water or the lane).
+  const candidates = [];
+  for (let i = 0; candidates.length < 9000 && i < 40000; i++) {
+    const x = -14 + hash2(i, 101) * 156;
+    const z = -14 + hash2(i, 202) * 146;
+    const h = heightAt(x, z);
+    if (h < WATER_Y + 0.5 || h > 5) continue;
+    if (Math.abs(z - ROAD_Z) < 3.5 || (Math.abs(x - BRIDGE_X) < 3 && z > ROAD_Z)) continue;
+    const r = hash2(i, 303);
+    let kind = 0;
+    let acc = 0;
+    for (let k = 0; k < tuftKinds.length; k++) { acc += tuftKinds[k].share; if (r < acc) { kind = k; break; } }
+    candidates.push({ x, z, y: h, kind, s: 0.75 + hash2(i, 404) * 0.6, a: hash2(i, 505) * Math.PI * 2, c: hash2(i, 606) });
+  }
+
+  let land = null;
+  let gmStamp = 0;                                // wave 5: bumps whenever the ground map's footprints / paths change
+  let puddleCache = null;                         // wave 5: the frogs' puddles (puddleSpots), per land, tier and map
+  let mown = [];                                  // owned shader-only mown pads (MOWN_PADS): fewer wild tufts there
+  let mownSig = '';
+  let charOf = null;                              // per tile: 1 + the PARCEL_GROUND_LIST index of an owned parcel, or 0
+  let expKey = null;
+  let clearing = false;
+  let fx = null;
+  let ghostAt = null;
+  let built = { fence: [], signs: [] };
+  let gridGoal = 0;
+  let bandK = 1;                                  // tuft density per zoom band (tech §10.12: 100 / 60 / 45 %)
+  let flowerBoost = 0;                            // Farm Beauty: the share of lawn tufts that flower (0 .. 0.22)
+  let state = null;
+  let dirtyMap = false;
+  let dirtyTufts = false;
+  const occupied = new Uint8Array(N * N);       // tiles holding an object or ground piece (tufts avoid them)
+  // wave 4 (owner wish F): wild tufts on the farm's own land are weeds the Hand pulls for good (rules farm.weeds.t
+  // {'x,z': 1}); a cleared tile draws none, and `weedAt` tells the pick which owned tiles still have some
+  const weedCleared = new Uint8Array(N * N);
+  const weedShown = new Uint8Array(N * N);
+  let weedSig = '';
+  const rims = [];                               // footprints that grow grass clusters along their edges
+  const footSig = new Map();                     // id -> def|x|z|rot|size of what the map was last built from
+  // wave 4b: an object's own footprint (a grown home covers its paddock: the rules' objFootprint), and its signature
+  const footOf = (o, def) => (typeof grid.objFootprint === 'function' && def ? grid.objFootprint(o, def) : footprint(def, o.rot || 0));
+  const footSigOf = (o, def) => { const f = def && def.size ? footOf(o, def) : [0, 0]; return `${o.def}|${o.x}|${o.z}|${o.rot || 0}|${f[0]}x${f[1]}`; };
+
+  function rebuildLand(expansions, { clear = false, extra = [] } = {}) {
+    const key = `${expansions.join(',')}|${JSON.stringify(extra)}`;
+    if (key === expKey) return false;
+    clearing = clear && expKey !== null;
+    expKey = key;
+    land = landTiles(expansions, undefined, extra);
+    charOf = parcelGround(expansions);
+    // b = owned, a = for sale, written at 4 texels per tile then blurred once (soft 0.5 m edge)
+    const raw = new Float32Array(GM * GM * 2);
+    for (let j = 0; j < GM; j++) {
+      for (let i = 0; i < GM; i++) {
+        const t = land[(j >> 2) * N + (i >> 2)];
+        raw[(j * GM + i) * 2] = t === 1 ? 1 : 0;
+        raw[(j * GM + i) * 2 + 1] = t === 2 ? 1 : 0;
+      }
+    }
+    for (let j = 0; j < GM; j++) {
+      for (let i = 0; i < GM; i++) {
+        let s0 = 0; let s1 = 0; let n = 0;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const x = Math.min(GM - 1, Math.max(0, i + di)); const z = Math.min(GM - 1, Math.max(0, j + dj));
+          s0 += raw[(z * GM + x) * 2]; s1 += raw[(z * GM + x) * 2 + 1]; n++;
+        }
+        gmData[(j * GM + i) * 4 + 2] = Math.round((s0 / n) * 255);
+        gmData[(j * GM + i) * 4 + 3] = Math.round((s1 / n) * 255);
+      }
+    }
+    groundMap.needsUpdate = true;
+    if (scenery) rebuildFenceAndSigns(expansions);
+    dirtyTufts = true;
+    return true;
+  }
+
+  function rebuildFenceAndSigns(expansions) {
+    for (const h of built.fence) scenery.remove(h);
+    for (const h of built.signs) scenery.remove(h);
+    for (const h of built.wild || []) scenery.remove(h);
+    const prevWild = built.wildList || [];
+    built = { fence: [], signs: [], wild: [] };
+    const fg = fenceGeometries();
+    scenery.define('hh:fence_post', fg.post);
+    scenery.define('hh:fence_rail', fg.rail);
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const one = new THREE.Vector3(1, 1, 1);
+    const posts = new Set();
+    const edges = boundaryEdges(land);
+    const dockGap = ownedLand(expansions).has('willow_pond');           // wave 5: its land, whichever row owns it
+    for (const [x0, z0, x1, z1] of edges) {
+      const horiz = z0 === z1;
+      // the fishing dock leaves the farm through a gap in the fence (wave 3)
+      if (dockGap && !horiz && x0 === POND_DOCK.tx && z0 === POND_DOCK.tz) continue;
+      // the fence stands just outside the owned land so nothing placed on the edge tile clips it
+      const out = 0;
+      const mx = ((x0 + x1) / 2) * TILE_M;
+      const mz = ((z0 + z1) / 2) * TILE_M;
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), horiz ? 0 : Math.PI / 2);
+      m4.compose(new THREE.Vector3(mx, out, mz), q, one);
+      built.fence.push(scenery.add('hh:fence_rail', m4));
+      for (const [px, pz] of [[x0, z0], [x1, z1]]) {
+        const k = `${px},${pz}`;
+        if (posts.has(k)) continue;
+        posts.add(k);
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash2(px, pz) * 0.5 - 0.25);
+        m4.compose(new THREE.Vector3(px * TILE_M, 0, pz * TILE_M), q, one);
+        built.fence.push(scenery.add('hh:fence_post', m4));
+      }
+    }
+    const signs = saleSigns(expansions);
+    for (const s of signs) {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw);
+      m4.compose(new THREE.Vector3(s.x * TILE_M, 0, s.z * TILE_M), q, new THREE.Vector3(1.7, 1.7, 1.7));
+      built.signs.push(scenery.add('prop:signpost_sale', m4));
+    }
+    // wave 5: survey stakes at the corners of each parcel for sale (a parcel is bigger now: the stakes show how far it
+    // goes); a corner on the farm's own fence is left to the fence post
+    scenery.define('hh:survey_stake', stakeGeometry());
+    for (const c of parcelCorners(expansions)) {
+      let fence = false;
+      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const i = c.x + di; const j = c.z + dj; if (i >= 0 && j >= 0 && i < N && j < N && land[j * N + i] === 1) fence = true; }
+      if (fence) continue;
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash2(c.x, c.z) * Math.PI * 2);
+      m4.compose(new THREE.Vector3(c.x * TILE_M, 0, c.z * TILE_M), q, one);
+      built.signs.push(scenery.add('hh:survey_stake', m4));
+    }
+    // Land for sale is overgrown: young pines, round trees, bushes and the odd rock at ~0.6 of the forest's
     // density (FV2's unbought land). Buying the parcel clears it with a puff of dust per tree (visual-01).
     const list = wildOnSale(land, signs, (tx, tz) => expansionOfTile(tx, tz));
     const sc = new THREE.Vector3();
