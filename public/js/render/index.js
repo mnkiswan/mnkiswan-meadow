@@ -1346,6 +1346,11 @@ export const view = {
   },
 
   partner: {
+    speak(pid, words, duration) {
+      if (!R?.avatars.companionSpeak(pid, words, duration)) return;
+      dirty = true;
+      R.loop?.kick();
+    },
     moment(pid, kind, options) {
       if (!R?.avatars.companionMoment(pid, kind, options)) return false;
       dirty = true;

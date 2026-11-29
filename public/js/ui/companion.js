@@ -2,7 +2,9 @@ import { farmerBody, MEADOW_CAST } from '../../../shared/content/cast.js';
 import { waterPlan } from '../../../shared/rules/actions/farming.js';
 import { t } from '../i18n/index.js';
 
-const SPEECH_INTERVAL = 85_000;
+const FIRST_WISDOM_DELAY = 8_000;
+const WISDOM_INTERVAL = 50_000;
+const WISDOM_DURATION = 9_000;
 const WATER_RANGE = 5;
 
 export function nearbyWaterTarget(state, pid, pose, now) {
@@ -22,7 +24,8 @@ export function nearbyWaterTarget(state, pid, pose, now) {
 export function createCompanionMoments({ store, view, controller, ui, hud }) {
   const partner = view?.partner;
   let line = 0;
-  let lastMoment = performance.now();
+  let nextWisdomAt = performance.now() + FIRST_WISDOM_DELAY;
+  let lastCompanion = null;
 
   function pid() {
     if (!store.ready || !store.pid || !partner?.moment) return null;
@@ -36,9 +39,21 @@ export function createCompanionMoments({ store, view, controller, ui, hud }) {
     return player?.name ?? MEADOW_CAST[body]?.name ?? MEADOW_CAST[farmerBody(other)].name;
   }
 
-  function run(kind, automatic = false) {
+  function speakWisdom(other) {
+    const body = farmerBody(other, store.state?.players?.[other]);
+    const voice = body === 'mnki' || body === 'swan' ? body : other === 'p1' ? 'mnki' : 'swan';
+    const words = t(`social.companion.${voice}.${line++ % 6}`);
+    view.partner.speak?.(other, words, WISDOM_DURATION);
+    ui.toast(t('social.companion.says', { name: name(other), text: words }), { kind: 'love', ms: WISDOM_DURATION });
+    lastCompanion = other;
+    nextWisdomAt = performance.now() + WISDOM_INTERVAL;
+  }
+
+  function run(kind) {
     const other = pid();
-    if (!other || partner.busy?.()) return;
+    if (!other) return;
+    if (kind === 'talk') { speakWisdom(other); return; }
+    if (partner.busy?.()) return;
     const say = (key) => ui.toast(t('social.companion.says', { name: name(other), text: t(`social.companion.${key}`) }), { kind: 'love', ms: 6800 });
     const target = kind === 'work'
       ? nearbyWaterTarget(store.state, store.pid, partner.pose(store.pid), store.now()) : null;
@@ -47,7 +62,7 @@ export function createCompanionMoments({ store, view, controller, ui, hud }) {
       target,
       onArrival(arrived) {
         if (pid() !== other) return false;
-        if (!arrived) { if (!automatic) say('blocked'); return false; }
+        if (!arrived) { say('blocked'); return false; }
         if (kind === 'work') {
           // Watering is a normal action by the current player. The avatar only provides the animation.
           const crop = store.state?.farm?.objects?.[target.id];
@@ -58,25 +73,27 @@ export function createCompanionMoments({ store, view, controller, ui, hud }) {
             return false;
           }
           say('watered');
-        } else if (kind === 'talk') {
-          const voice = store.pid === 'p1' ? 'swan' : 'mnki';
-          say(`${voice}.${line++ % 6}`);
         } else say(`${kind}.line`);
       },
     });
     if (canStart) {
-      lastMoment = performance.now();
       const focus = target ?? partner.pose(store.pid);
-      if (!automatic && focus) view.focus?.(focus.x, focus.z);
-    } else if (!automatic) say('unavailable');
+      if (focus) view.focus?.(focus.x, focus.z);
+    } else say('unavailable');
   }
 
-  const timer = setInterval(() => {
-    if (!document.hidden && document.hasFocus() && performance.now() - lastMoment >= SPEECH_INTERVAL
-      && !document.querySelector('[role="dialog"][aria-modal="true"]') && !controller.mode && !controller.riding) {
-      run('talk', true);
+  function tick(now = performance.now()) {
+    const other = pid();
+    if (other !== lastCompanion) {
+      lastCompanion = other;
+      nextWisdomAt = now + FIRST_WISDOM_DELAY;
     }
-  }, 5000);
+    if (!other || now < nextWisdomAt || document.hidden || controller.mode === 'interior'
+      || partner.busy?.() || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    speakWisdom(other);
+  }
+
+  const timer = setInterval(tick, 1000);
   timer?.unref?.();
 
   return { pid, name, run };
