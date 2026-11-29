@@ -1425,7 +1425,9 @@ body.tray-open .coach--line .line { -webkit-line-clamp: 3; }
 .together-menu { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 4; display: flex; gap: 10px; padding: 10px;
   border-radius: var(--r-m); box-shadow: inset 0 0 0 2px var(--paper-edge), 0 0 0 3px var(--wood-700), var(--drop); animation: tray-in var(--t-beat) var(--ease-back);
   transform-origin: 20px 100%; }
-.together-menu[hidden] { display: none; }
+.together-menu[hidden], .together-menu > button[hidden] { display: none; }
+.together-menu.has-companion-moments { flex-wrap: wrap; width: min(300px, calc(100vw - 32px)); }
+.companion-ico { font-size: 1.45rem; line-height: 1; }
 .together-btn .glyph { color: #D6456A; }
 .gift-btn .gift-ico { font-size: 1.5rem; line-height: 1; }
 /* the chips of the moment: the partner waiting on the bench (D2), Undo during its ten minutes (S3) */

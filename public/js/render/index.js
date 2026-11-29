@@ -1346,6 +1346,13 @@ export const view = {
   },
 
   partner: {
+    moment(pid, kind, options) {
+      if (!R?.avatars.companionMoment(pid, kind, options)) return false;
+      dirty = true;
+      R.loop?.kick();
+      return true;
+    },
+    busy() { return R?.avatars.companionBusy() ?? false; },
     update(rows, ts) {
       if (!R) return;
       R.avatars.presence(rows, ts);

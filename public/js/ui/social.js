@@ -10,6 +10,7 @@ import { dayOf, goldenHourAllowed } from '../../../shared/rules/coop.js';
 import { giftsFor } from '../../../shared/rules/actions/coop.js';
 import { h, svgIcon, kv, touchPlayer, touchText } from './dom.js';
 import { t, tn, onLang } from '../i18n/index.js';
+import { createCompanionMoments } from './companion.js';
 import { lazyImport } from '../net/lazy.js';
 
 /** Protocol emote id -> [emoji, label, render-life bubble kind, feed verb]. Label and verb are read in the language in
@@ -64,6 +65,7 @@ export function createSocial(S) {
     const net = globalThis.__hh && globalThis.__hh.net;
     return net && typeof net.raw === 'function' ? net.raw(m) : undefined;
   };
+  const companion = createCompanionMoments(S);
   const avatars = () => (view && view.avatars) || null;
   const nameOf = (pid) => (pid === store.pid ? t('common.you') : store.state?.players?.[pid]?.name ?? t('common.partner'));
 
@@ -101,6 +103,11 @@ export function createSocial(S) {
     const hit = list.find(([id]) => Object.hasOwn(st.farm.objects, id) && Number.isFinite(st.farm.objects[id].x));
     return hit ? st.farm.objects[hit[0]] : null;
   }
+  const moments = Object.entries({ talk: '💬', work: '💧', waltz: '🎵', hug: '🤗', kiss: '💋' })
+    .map(([kind, emoji]) => [kind, h('button.social-btn.companion-btn', {
+      type: 'button', hidden: true, dataset: { companion: kind }, on: { click: () => companion.run(kind) },
+    }, h('span.companion-ico', { 'aria-hidden': 'true' }, emoji))]);
+
   function labelButtons() {
     // a finger has no G or T: no key hint in what a screen reader says on a phone (S9a, ux-phone#19)
     const touch = touchPlayer(controller);
@@ -117,6 +124,10 @@ export function createSocial(S) {
     set(pingBtn, t('social.ping.label'), t('social.ping.tip'), t('social.ping.caption'));
     set(emoteBtn, t('social.emotes.label'), t('social.emotes.label'), t('social.emotes.caption'));
     set(notesBtn, t('social.notes.label'), t('social.notes.tip'), t('social.notes.label'));
+    for (const [kind, button] of moments) {
+      const label = t(`social.companion.${kind}`);
+      set(button, label, label, label);
+    }
     set(chatBtn, t('social.chat.label'), t('social.chat.tip'), t('social.chat.caption'));
     // a surprise waiting for me: the gift's door says "Open your surprise" and both doors carry a dot (QA r3 S3-C2, coop#2:
     // once the toast and the feed line faded after 8 s nothing led to the box)
@@ -127,7 +138,13 @@ export function createSocial(S) {
     togetherBtn.classList.toggle('has-gift', waiting);
     togetherBtn.setAttribute('aria-label', waiting ? t('dock.together.labelGift', { name: partnerName() }) : t('dock.together.label', { name: partnerName() }));
     togetherBtn.dataset.tip = waiting ? t('dock.together.giftOpen') : t('dock.together.tip', { name: partnerName() });
-    together.setAttribute('aria-label', t('dock.together.menu'));
+    const offline = companion.pid();
+    if (offline) {
+      const label = t('social.companion.title', { name: companion.name(offline) });
+      togetherBtn.setAttribute('aria-label', label);
+      togetherBtn.dataset.tip = label;
+      together.setAttribute('aria-label', label);
+    } else together.setAttribute('aria-label', t('dock.together.menu'));
   }
   // ---- the Together button (release 1.0 S4, ux-first#5): ping, emote, say, notes and "Leave a surprise" behind ONE
   // button, shown only while a partner is claimed (a solo farmer had four partner buttons from L1). On a phone the Farm
@@ -139,7 +156,7 @@ export function createSocial(S) {
   function openTogether() {
     together.hidden = false;
     togetherBtn.setAttribute('aria-expanded', 'true');
-    together.querySelector('button')?.focus({ preventScroll: true });
+    together.querySelector('button:not([hidden])')?.focus({ preventScroll: true });
   }
   function closeTogether({ focus = false } = {}) {
     if (together.hidden) return;
@@ -179,10 +196,17 @@ export function createSocial(S) {
   /** Together shows only with a partner claimed (and the gift only where the rules have it). */
   function refreshTogether() {
     const has = Boolean(partnerPid());
-    box.hidden = !has;
-    box.classList.toggle('has-partner', has);
+    const offline = Boolean(companion.pid());
+    box.hidden = !has && !offline;
+    box.classList.toggle('has-partner', has || offline);
+    together.classList.toggle('has-companion-moments', offline);
+    for (const [, button] of moments) button.hidden = !offline;
+    if (offline && moments[0][1].parentNode !== together) together.prepend(...moments.map(([, button]) => button));
+    if (!offline) for (const [, button] of moments) button.remove();
+    for (const button of [pingBtn, emoteBtn, chatBtn]) button.hidden = !has;
     giftBtn.hidden = !has || !ACTIONS.leaveGift && !ACTIONS.gift && !ACTIONS.keepsake;
-    if (!has) closeTogether();
+    if (box.hidden) closeTogether();
+    refreshNotes();
     labelButtons();
   }
   store.subscribe('players', refreshTogether);
@@ -280,7 +304,7 @@ export function createSocial(S) {
     S.feed?.push({ by: m.pid, actor: nameOf(m.pid), text: t(mine ? 'social.chat.sayMine' : 'social.chat.says', { text: m.text.slice(0, LIMITS.CHAT_MAX) }), glyph: 'chat', at: m.ts });
     if (!mine) ui.toast(t('social.chat.toast', { name: nameOf(m.pid), text: `${m.text.slice(0, 80)}${m.text.length > 80 ? '…' : ''}` }), { kind: 'love', ms: 5000 });
   }
-  const refreshNotes = () => { notesBtn.hidden = !ui.panels.has('notes'); };
+  function refreshNotes() { notesBtn.hidden = !partnerPid() || !ui.panels.has('notes'); }
   ui.panels.on('register', refreshNotes);
   refreshNotes();
 
@@ -435,7 +459,7 @@ export function createSocial(S) {
 
   return {
     /** The partner came or went (ui.setPeer): the bench chip follows. */
-    peer: () => renderBench(),
+    peer() { refreshTogether(); renderBench(); },
     /** A relayed emote from someone (MSG.EMOTE { pid, id }). */
     emote: (pid, id) => showEmote(pid, id),
     /** A relayed ping (MSG.MARK { pid, x, z, kind }). */

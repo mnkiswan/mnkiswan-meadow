@@ -252,12 +252,14 @@ export function createLayout(S) {
       // phones: Together (with a partner: the together buttons; before one on a multi-farm host: the invite) and Settings
       const social = document.getElementById('social');
       if (phone) {
-        if (partner && social) {
+        if (social && (partner || !social.hidden)) {
           placed.push({ el: social, parent: social.parentNode, next: social.nextSibling, social: true });
           // the together buttons show as tiles here (the HUD's Together button and its pop-up are not needed)
           const menu = social.querySelector('.together-menu');
           if (menu) { menu.hidden = false; placed.push({ el: menu, parent: menu.parentNode, next: menu.nextSibling, rehide: true }); }
-          sections.push(sec('together', t('dock.book.together'), social));
+          const invite = !partner && S.invite ? h('div.m-tiles',
+            tile('letter', t('social.menu.invite'), { invite: 'open' }, () => { ctx.close(); S.invite.open(); }, t('multi.invite.title'))) : '';
+          sections.push(sec('together', t('dock.book.together'), social, invite));
         } else if (!partner && S.invite) {
           sections.push(sec('together', t('dock.book.together'), h('div.m-tiles',
             tile('letter', t('social.menu.invite'), { invite: 'open' }, () => { ctx.close(); S.invite.open(); }, t('multi.invite.title')))));
