@@ -89,7 +89,10 @@ export function createCompanionMoments({ store, view, controller, ui, hud }) {
       nextWisdomAt = now + FIRST_WISDOM_DELAY;
     }
     if (!other || now < nextWisdomAt || document.hidden || controller.mode === 'interior'
-      || partner.busy?.() || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      || partner.busy?.()) return;
+    const modalOpen = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+      .some((dialog) => dialog.getClientRects().length > 0);
+    if (modalOpen) return;
     speakWisdom(other);
   }
 
