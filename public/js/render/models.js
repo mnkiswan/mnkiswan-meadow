@@ -197,11 +197,18 @@ export function wrapLighting(material) {
             const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material,
             inout ReflectedLight reflectedLight ) {
           float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + uWrap ) / ( 1.0 + uWrap ) );
+          // Two soft light bands keep small props readable at the farm's wide camera distance.
+          float painted = 0.30 * smoothstep( 0.08, 0.39, dotNL )
+            + 0.70 * smoothstep( 0.40, 0.86, dotNL );
+          dotNL = mix( dotNL, painted, 0.32 );
           reflectedLight.directDiffuse += dotNL * directLight.color * BRDF_Lambert( material.diffuseColor );
         }
         #define RE_Direct RE_Direct_Wrap`)
       .replace('#include <opaque_fragment>', `{
           float rimK = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
+          // A brown edge on grazing angles gives the model a drawn contour without another draw call.
+          float ink = smoothstep( 0.66, 0.98, rimK ) * 0.23;
+          outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.62, 0.39, 0.31 ), ink );
           outgoingLight += uRimColor * diffuseColor.rgb * ( uRim * rimK * rimK * rimK );
         }
         // G9: the contact gradient (before the lamps and the window glow: those are light, not shade)
@@ -209,7 +216,7 @@ export function wrapLighting(material) {
         ${LAMPS_FRAG}
         ${GLOW_FRAG}
         #include <opaque_fragment>`);
-  }, () => (LOOK_DEV.contact ? 'v2' : 'v2-nc'));   // the key names the patch set (the G9 term rides in 'v2')
+  }, () => (LOOK_DEV.contact ? 'v2' : 'v2-nc'));
 }
 
 /** The player-colour mask of a one-mesh skinned model: diffuse mixes toward uTintColor where `_tint` is 1. */

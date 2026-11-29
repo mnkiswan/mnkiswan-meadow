@@ -4,6 +4,35 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { MEADOW_CAST } from '../../../shared/content/cast.js';
 import { assetUrl, fetchAsset } from '../net/asset-base.js';
 import { castMotion } from './cast-motion.js';
+import { addShaderPatch } from './models.js';
+import { gradeUniforms } from './renderer.js';
+
+function styleCast(scene) {
+  const variants = new Map();
+  function painted(source) {
+    if (variants.has(source)) return variants.get(source);
+    const material = source.clone();
+    if (material.isMeshStandardMaterial) {
+      material.roughness = Math.max(material.roughness, 0.85);
+      material.metalness *= 0.25;
+      addShaderPatch(material, 'cast-storybook', (shader) => {
+        gradeUniforms(shader.uniforms);
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `float edge = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+          outgoingLight *= mix( vec3( 1.0 ), vec3( 0.78, 0.63, 0.57 ), smoothstep( 0.67, 0.99, edge ) * 0.58 );
+          #include <opaque_fragment>`
+        );
+      });
+    }
+    variants.set(source, material);
+    return material;
+  }
+  scene.traverse((node) => {
+    if (!node.isMesh) return;
+    node.material = Array.isArray(node.material) ? node.material.map(painted) : painted(node.material);
+  });
+}
 
 const templates = new Map();
 const sections = [
@@ -18,7 +47,9 @@ export async function loadCastSkin(body, driver) {
   if (!templates.has(body)) {
     const pending = fetchAsset(assetUrl(`/assets/cast/${body}.glb`)).then(async (response) => {
       if (!response.ok) throw new Error(`Character asset returned HTTP ${response.status}`);
-      return new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+      const gltf = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+      styleCast(gltf.scene);
+      return gltf;
     }).catch((error) => { templates.delete(body); throw error; });
     templates.set(body, pending);
   }

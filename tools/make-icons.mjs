@@ -6,6 +6,7 @@
 //
 //   node tools/make-icons.mjs                      every icon (needs tools/build-assets.mjs to have run: item
 //                                                  models live in node_modules/.cache/hh-assets/items/)
+//   node tools/make-icons.mjs --brand-only       rebuild the illustrated economy marks
 //   node tools/make-icons.mjs --only <regex>       a subset of icon ids
 //   node tools/make-icons.mjs --sheet <out.png> [--keys <regex>] [--cols 8] [--cell 220] [--items]
 //                                                  contact sheet of model keys (or of icon ids with --items)
@@ -17,6 +18,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
+import { meadowIcons } from './brand/meadow-icons.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MODELS = path.join(ROOT, 'public', 'assets', 'models');
@@ -294,18 +296,36 @@ function itemJobs(re) {
 // ---------------------------------------------------------------------------------------------------
 // Icons: every entry of the icon list written by build-assets (items + defs + tools + currencies).
 async function icons(page, re) {
-  const list = JSON.parse(fs.readFileSync(path.join(CACHE, 'items', 'icons.json'), 'utf8'));
+  const list = flag('brand-only') ? [] : JSON.parse(fs.readFileSync(path.join(CACHE, 'items', 'icons.json'), 'utf8'));
   fs.mkdirSync(path.join(ICONS, '64'), { recursive: true });
   const man = fs.existsSync(path.join(ICONS, 'manifest.json')) ? JSON.parse(fs.readFileSync(path.join(ICONS, 'manifest.json'), 'utf8')) : { ids: {} };
   const ids = { ...man.ids };
   let n = 0;
   for (const it of list) {
-    if (!re.test(it.id)) continue;
+    if (!re.test(it.id) || Object.hasOwn(meadowIcons, it.id)) continue;
     const job = it.model ? { url: `/models/${it.model.file}`, key: it.model.key } : { url: `/cache/items/${it.file}`, key: it.key };
     const r = await page.evaluate((j) => window.renderJob(j), { ...job, yaw: it.yaw, pitch: it.pitch, margin: it.margin, sizes: [128, 64] });
     fs.writeFileSync(path.join(ICONS, `${it.id}.png`), dataUrlToBuffer(r[128]));
     fs.writeFileSync(path.join(ICONS, '64', `${it.id}.png`), dataUrlToBuffer(r[64]));
     ids[it.id] = { kind: it.kind, ...(it.name ? { name: it.name } : {}) };
+    n++;
+  }
+  for (const [id, svg] of Object.entries(meadowIcons)) {
+    if (!re.test(id)) continue;
+    const rendered = await page.evaluate(async (svg) => {
+      const image = new Image();
+      image.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+      await image.decode();
+      return [128, 64].map((size) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        canvas.getContext('2d').drawImage(image, 0, 0, size, size);
+        return canvas.toDataURL('image/png');
+      });
+    }, svg);
+    fs.writeFileSync(path.join(ICONS, `${id}.png`), dataUrlToBuffer(rendered[0]));
+    fs.writeFileSync(path.join(ICONS, '64', `${id}.png`), dataUrlToBuffer(rendered[1]));
+    ids[id] ??= { kind: 'currency' };
     n++;
   }
   const hash = (await import('node:crypto')).createHash('sha1');
