@@ -423,6 +423,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
   let motion = 'full';
   let locateTarget = () => null;
   let clock = 0;
+  let companionVisit = null;
   const pings = [];
   const castHandPos = new THREE.Vector3();
 
@@ -677,6 +678,64 @@ export function createAvatarsView(layers, overlay, toScreen) {
     const clip = Object.hasOwn(EMOTE_CLIP, kind) ? EMOTE_CLIP[kind] : null;
     if (Object.hasOwn(GESTURE_TIME, kind)) a.castGesture = { kind, at: clock };
     if (clip) playOnce(a, clip);
+  }
+
+  function companionMoment(pid, kind, { target, onArrival } = {}) {
+    const guest = av.get(pid);
+    const host = av.get(myPid);
+    if (companionVisit || !lastState || !guest?.companion || !guest.pose || !host?.pose || host.riding || host.fish || host.seat
+      || host.pose.a || !host.root.visible || !guest.root.visible) return false;
+    const gap = kind === 'hug' || kind === 'kiss' ? .36 : kind === 'waltz' ? .63 : .85;
+    guest.companion = createCompanion();
+    companionVisit = { guest, host, kind, target, onArrival, gap, deadline: clock + 7, started: false };
+    return true;
+  }
+
+  function finishCompanionVisit(arrived, notify = true) {
+    const visit = companionVisit;
+    if (!visit) return;
+    companionVisit = null;
+    for (const a of [visit.guest, visit.host]) {
+      a.companionFace = undefined;
+      if (a.castGesture?.kind === visit.kind) a.castGesture = null;
+    }
+    if (visit.kind === 'work' && !visit.guest.online) setTool(visit.guest, null);
+    if (!visit.started && notify) visit.onArrival?.(arrived);
+  }
+
+  function updateCompanionVisit(dt) {
+    const visit = companionVisit;
+    if (!visit) return 0;
+    const { guest, host, kind, target, gap } = visit;
+    if (!guest.companion || !host.root.visible || !guest.root.visible || host.pose.a
+      || host.riding || host.fish || host.seat || host.pending || clock >= visit.deadline) {
+      finishCompanionVisit(false);
+      return 0;
+    }
+    const goal = target ?? host.pose;
+    if (!visit.started) {
+      guest.pose = guest.companion(lastState, guest.pose, goal, dt, { gap, catchUp: !target });
+      if (Math.hypot(guest.pose.x - goal.x, guest.pose.z - goal.z) > gap + .08) return WANT.MOVING;
+      guest.pose.a = 0;
+      visit.started = true;
+      visit.deadline = clock + GESTURE_TIME[kind];
+      if (visit.onArrival?.(true) === false) { finishCompanionVisit(false); return 0; }
+      guest.castGesture = { kind, at: clock };
+      if (kind === 'work') {
+        setTool(guest, 'watering_can');
+        playOnce(guest, 'Interact', { scale: 1.25 });
+      } else if (kind !== 'talk') {
+        host.castGesture = { kind, at: clock };
+        host.companionFace = Math.atan2(guest.pose.x - host.pose.x, guest.pose.z - host.pose.z);
+        for (const a of [host, guest]) playOnce(a, kind === 'waltz' ? 'Wave' : 'Interact', { scale: .72 });
+        if (fx && motion === 'full') {
+          fx.burst('heart', new THREE.Vector3((guest.pose.x + host.pose.x) * TILE_M / 2, 1.1, (guest.pose.z + host.pose.z) * TILE_M / 2),
+            { n: 5, colors: ['#D9768C', '#FFBBA5', '#EFC378'], speed: .3, up: .65, size: .15, life: 1.4 });
+        }
+      } else playOnce(guest, 'Interact');
+      guest.companionFace = Math.atan2(goal.x - guest.pose.x, goal.z - guest.pose.z);
+    }
+    return motion === 'still' ? 1 : WANT.MOVING;
   }
 
   function ping(pid, x, z) {
@@ -1513,7 +1572,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
 
   function update(dt) {
     clock += dt;
-    let want = 0;
+    let want = updateCompanionVisit(dt);
     const t = now();
     const gk = goldenK(t);
     for (const a of av.values()) {
@@ -1537,7 +1596,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
           if (p.tool !== a.tool && !mounted && !a.fish && !inside) setTool(a, p.tool);
         }
       }
-      if (a.companion && lastState) {
+      if (a.companion && lastState && companionVisit?.guest !== a) {
         const leader = av.get(myPid);
         if (a.pose && leader?.pose) {
           a.pose = a.companion(lastState, a.pose, leader.pose, dt);
@@ -1563,6 +1622,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
       let face = a.pose.f ?? a.facing;
       if (a.faceTo !== undefined && a.speed < 0.3) face = a.faceTo;
       if (a.pending && a.speed < 0.3) face = Math.atan2(a.pending.x + 0.5 - a.pose.x, a.pending.z + 0.5 - a.pose.z);
+      if (a.companionFace !== undefined) face = a.companionFace;
       if (sk > 0) face = seat.face;
       a.facing += angleDelta(a.facing, face) * Math.min(1, dt * 12);
       a.root.rotation.y = a.facing;
@@ -1736,6 +1796,8 @@ export function createAvatarsView(layers, overlay, toScreen) {
       }
       syncPets(players);
     },
+    companionMoment,
+    companionBusy() { return Boolean(companionVisit); },
     setOnline(pid, online) {
       const a = av.get(pid);
       if (!a) return;
@@ -1744,7 +1806,10 @@ export function createAvatarsView(layers, overlay, toScreen) {
       a.peerSeen = true;
       a.online = online;
       a.root.visible = true;
-      if (online) a.companion = null;
+      if (online) {
+        if (companionVisit?.guest === a) finishCompanionVisit(false, false);
+        a.companion = null;
+      }
       else if (!a.self && !a.companion) a.companion = createCompanion();
       if (!online) {
         a.ring.visible = false; a.ghost.hide(); a.plate.style.visibility = 'hidden';

@@ -1,6 +1,34 @@
 // English catalog, area 'social' (lane A): ui/social.js (pings, emotes, chat, notes button), ui/layout.js (the phone's
 // farm menu) and ui/naming.js (naming the farm).
 export default {
+  'social.companion.title': "{name} · Meadow companion",
+  'social.companion.says': '{name} · Meadow companion: “{text}”',
+  'social.companion.talk': "Talk",
+  'social.companion.work': "Help water",
+  'social.companion.waltz': "Dance",
+  'social.companion.hug': "Hug",
+  'social.companion.kiss': "Kiss",
+  'social.companion.unavailable': "Stand on the farm and pause a moment to spend time together.",
+  'social.companion.blocked': "I couldn’t reach you from here. Shall we try somewhere open?",
+  'social.companion.noCrop': "There’s nothing nearby that needs watering. Let’s check another part of the garden.",
+  'social.companion.watered': "I watered a little of our garden. Small acts of care add up.",
+  'social.companion.workMiss': "That plant’s already taken care of. We can try another one.",
+  'social.companion.waltz.line': "There’s no perfect step. I just like finding our rhythm together.",
+  'social.companion.hug.line': "Come here. You don’t have to carry the whole day by yourself.",
+  'social.companion.kiss.line': "A little kiss for the quiet joy of being here with you.",
+  'social.companion.mnki.0': "Love flows more freely when we give each other room to breathe.",
+  'social.companion.mnki.1': "What made you smile today? I want to remember the little things with you.",
+  'social.companion.mnki.2': "You can tell me when you need space. I’ll be glad to see you when you’re ready.",
+  'social.companion.mnki.3': "My favourite adventures are the ones where you feel free to be yourself.",
+  'social.companion.mnki.4': "Even on a day when we get nothing done, I’m glad we spent it together.",
+  'social.companion.mnki.5': "When I get it wrong, will you tell me? I want to learn how to love you better.",
+  'social.companion.swan.0': "We can want different things and still listen with an open heart.",
+  'social.companion.swan.1': "If you could grow one thing just because you love it, what would you plant?",
+  'social.companion.swan.2': "You’re welcome here, even on the days when you have no words for how you feel.",
+  'social.companion.swan.3': "Let’s leave room in our plans for rest, laughter, and changing our minds.",
+  'social.companion.swan.4': "Trust grows when we do the small things we said we’d do.",
+  'social.companion.swan.5': "Could we sit for a moment? I want to hear what your day felt like.",
+
   'social.emote.wave': 'Wave',
   'social.emote.wave.did': 'waves',
   'social.emote.heart': 'Love',
@@ -39,7 +67,7 @@ export default {
   'social.chat.sayMine': 'say “{text}”',
   'social.chat.says': 'says “{text}”',
   'social.chat.said': 'said “{text}”',
-  'social.chat.toast': '{name}: “{text}”',
+  'social.chat.toast': '{name} · Meadow companion: “{text}”',
 
   // the phone's farm menu (ui/layout.js)
   'social.menu.title': 'Farm menu',

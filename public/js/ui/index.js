@@ -955,6 +955,7 @@ export const ui = {
     onLang(() => relocalize());
     if (store.state) { hud.refresh(); toolbar.render(); ctx.feed.render(); tracker.render(); ctx.tutorial.render(); recap.onWelcome(); naming.maybeOpen(); }
     for (const [pid, on] of pendingPeers) hud.setPeer(pid, on);
+    ctx.social.peer();
     if (pendingConn) hud.setConnection(pendingConn);
     installPanels();
   },

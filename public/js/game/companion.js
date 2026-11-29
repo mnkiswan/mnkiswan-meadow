@@ -9,9 +9,11 @@ const REPLAN_SECONDS = 0.24;
 export function createCompanion() {
   let points = [];
   let untilPlan = 0;
-  return (state, pose, leader, dt) => {
+  let lastGap;
+  return (state, pose, leader, dt, { gap = GAP, catchUp = true } = {}) => {
     const distance = Math.hypot(leader.x - pose.x, leader.z - pose.z);
-    if (distance <= GAP + 0.025) {
+    if (gap !== lastGap) { untilPlan = 0; lastGap = gap; }
+    if (distance <= gap + 0.025) {
       points = [];
       untilPlan = 0;
       return { ...pose, a: 0 };
@@ -24,16 +26,16 @@ export function createCompanion() {
       points = [];
       for (const angle of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
         const goal = {
-          x: leader.x + Math.cos(bearing + angle) * GAP,
-          z: leader.z + Math.sin(bearing + angle) * GAP,
+          x: leader.x + Math.cos(bearing + angle) * gap,
+          z: leader.z + Math.sin(bearing + angle) * gap,
         };
-        const origin = distance > CATCH_UP ? leader : pose;
+        const origin = catchUp && distance > CATCH_UP ? leader : pose;
         const path = route(state, origin, goal);
         if (!path?.reached) {
           if (origin === pose && !points.length) points = path?.points ?? [];
           continue;
         }
-        if (distance > CATCH_UP) {
+        if (catchUp && distance > CATCH_UP) {
           return { ...goal, f: leader.f, a: 0 };
         }
         points = path.points;
