@@ -47,15 +47,15 @@ const DEG = Math.PI / 180;
 // G5 `grade` per key (renderer.js GRADE).
 const K = {
   morning: { az: 170, el: 42, sun: '#FFE7C4', sunI: 2.8, hemiSky: '#D3E6FF', hemiGround: '#8C7A4B', hemiI: 1.11,
-    top: '#5AAEF0', horizon: '#DDF2FF', fog: '#D9EFFA', exposure: 1.0, rim: 0.27, grade: [0.26, 0.6, 0.15] },
+    top: '#82B7C8', horizon: '#F6EAD8', fog: '#D9EFFA', exposure: 1.0, rim: 0.27, grade: [0.26, 0.6, 0.15] },
   noon: { az: 158, el: 54, sun: '#FFF1D6', sunI: 3.14, hemiSky: '#CFE8FF', hemiGround: '#8C7A4B', hemiI: 1.07,
-    top: '#4FA8EE', horizon: '#D6F1FF', fog: '#D6EEF9', exposure: 1.0, rim: 0.27, grade: [0.26, 0.6, 0.15] },
+    top: '#73B4C5', horizon: '#F3EAD7', fog: '#D6EEF9', exposure: 1.0, rim: 0.27, grade: [0.26, 0.6, 0.15] },
   afternoon: { az: 140, el: 34, sun: '#FFE3B8', sunI: 2.95, hemiSky: '#D8E4F8', hemiGround: '#8F7748', hemiI: 1.03,
-    top: '#56A2E8', horizon: '#E8EEE6', fog: '#E2EAE6', exposure: 1.02, rim: 0.32, grade: [0.26, 0.6, 0.15] },
+    top: '#7CAEC0', horizon: '#F5E4CF', fog: '#E2EAE6', exposure: 1.02, rim: 0.32, grade: [0.26, 0.6, 0.15] },
   // the golden key (graphics#5): the Golden Hour buff's light every cycle, at the hour the owners play
   // QA r1 R-05: exposure 1.05 (1.22 lifted golden over noon: "a late sunny afternoon")
   golden: { az: 132, el: 24, sun: '#FFD6A0', sunI: 4.9, hemiSky: '#D0DAF7', hemiGround: '#86704A', hemiI: 1.72,
-    top: '#F2B55E', horizon: '#FFD7A0', fog: '#F3D6A8', exposure: 1.05, rim: 0.45, grade: [0.26, 0.7, 0.15] },
+    top: '#D7A07D', horizon: '#FFE0AE', fog: '#F3D6A8', exposure: 1.05, rim: 0.45, grade: [0.26, 0.7, 0.15] },
   // dusk (astra#2): the sun still 20 degrees up, a real fill and exposure: an evening, never darker than night. QA r1
   // R-05 (it read as a second afternoon): its own light, a softer orange key under a cool lavender fill and a harder
   // split tone (warm highlights, blue-violet shadows); the exposure holds it at >= 85 % of noon

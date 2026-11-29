@@ -674,8 +674,8 @@ export const LAWN_DESAT = 0.8;
 /** G6: the share of the 6-12 m tone regions in the lawn colour (HEAD 0.38). */
 export const LAWN_PATCH_K = 0.42;
 export const AUTUMN = Object.freeze({ warm: Object.freeze([0.88, 1.0, 1.06]), drift: 0.08, margin: 0.1 });
-export const LAWN = Object.freeze({ grassLit: '#84B452', grassVar: '#6EA044', meadow: '#5A8C3A', shade: '#3F6B2E',
-  path: '#D8B98A', sand: '#EED9A6', snow: '#F2F6FB', snowShade: '#B8C8E6' });
+export const LAWN = Object.freeze({ grassLit: '#91AF61', grassVar: '#779653', meadow: '#65804D', shade: '#486447',
+  path: '#D8B48E', sand: '#EEDABC', snow: '#F2F6FB', snowShade: '#B8C8E6' });
 
 const GROUND_PARS_V = /* glsl */`
 uniform sampler2D uNoise;
