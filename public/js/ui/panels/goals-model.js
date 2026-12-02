@@ -378,7 +378,7 @@ export function feedText(row, state = null, me = null) {
     case 'golden': return L('feed.j.golden');
     case 'hf': return L('feed.j.hf');
     case 'cake': return L('feed.j.cake');
-    case 'moment': return L(`feed.j.moment.${['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'cuddle', 'goodnight', 'date'].includes(row.m) ? row.m : 'hug'}`);
+    case 'moment': return L(`feed.j.moment.${['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'cuddle', 'goodnight', 'date', 'piggyback', 'feed', 'letter', 'anniversary'].includes(row.m) ? row.m : 'hug'}`);
     case 'stars': return L('feed.j.stars');
     case 'gift': return L('feed.j.gift', { day: row.day });
     case 'chest': return L(['meter', 'almanac', 'challenge', 'together'].includes(row.what) ? `feed.j.chest.${row.what}` : 'feed.j.chest');

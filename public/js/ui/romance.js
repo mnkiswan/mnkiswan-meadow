@@ -4,18 +4,24 @@
 //
 //   openRomance({ controller, at?, anchor?, onClose? }) -> close()   the menu; a choice calls controller.romance(kind)
 //   fadeToBlack(kind, { name, dish?, ms? })                          the scene on screen, then the farm comes back
+//   writeLetter({ controller, name })                                the love-letter sheet (2026-12-03)
+//   readLetter({ controller, letter, name })                         the letter, opened (sends readLetter)
 import { t } from '../i18n/index.js';
+import { COOP } from '../../../shared/content/index.js';
+import { loveLevel, anniversaryOf } from '../../../shared/rules/actions/coop.js';
 
 /** [group, [[kind, emoji]]]: the menu's rows in order. Labels and hints are catalog keys romance.<kind>(.hint). */
 export const ROMANCE_MENU = Object.freeze([
-  ['close', [['kiss', '😘'], ['smooch', '💋'], ['hug', '🤗'], ['hold_hands', '🫶'], ['massage', '💆'], ['slow_dance', '💞']]],
+  ['close', [['kiss', '😘'], ['smooch', '💋'], ['hug', '🤗'], ['hold_hands', '🫶'], ['massage', '💆'], ['slow_dance', '💞'],
+    ['feed', '🍓'], ['piggyback', '🎠']]],
   ['bench', [['cuddle', '🛋️'], ['stargaze', '✨'], ['cake', '🍰']]],
-  ['home', [['date', '🕯️'], ['goodnight', '🌙']]],
+  ['home', [['date', '🕯️'], ['goodnight', '🌙'], ['anniversary', '💍']]],
+  ['letters', [['letter', '💌']]],
 ]);
 
 let open = null;
 
-export function openRomance({ controller, at = null, anchor = null, onClose = null } = {}) {
+export function openRomance({ controller, at = null, anchor = null, onClose = null, store = null } = {}) {
   if (open) { open(); return () => {}; }
   const box = document.createElement('div');
   box.className = 'romance-menu';
@@ -24,12 +30,38 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
   const title = document.createElement('h3');
   title.textContent = t('social.romance.title');
   box.append(title);
+  // the love level (both farmers' Hearts) and the days together since the farm began (2026-12-03)
+  const st = store?.state;
+  const me = store?.pid;
+  const partner = st ? Object.keys(st.players).find((p) => p !== me) : null;
+  const name = partner ? st.players[partner].name : t('common.partner');
+  let ann = null;
+  let letter = null;
+  if (st) {
+    try {
+      const lv = loveLevel(st);
+      const an = anniversaryOf(st, store.now());
+      ann = an.today;
+      letter = st.farm.coop?.letters?.[me] ?? null;
+      const bar = document.createElement('div');
+      bar.className = 'love';
+      const k = lv.next ? (lv.hearts - lv.from) / (lv.next - lv.from) : 1;
+      bar.innerHTML = '<span class="lv"></span><span class="meter"><i></i></span><span class="days"></span>';
+      bar.querySelector('.lv').textContent = t('social.romance.level', { n: lv.level });
+      bar.querySelector('.meter i').style.width = `${Math.round(Math.min(1, Math.max(0, k)) * 100)}%`;
+      bar.querySelector('.meter').title = lv.next ? t('social.romance.levelNext', { n: lv.next - lv.hearts }) : t('social.romance.levelTop');
+      bar.querySelector('.days').textContent = ann ? t(`social.romance.ann.${ann.kind}`, { n: ann.n })
+        : t('social.romance.days', { n: an.days, name });
+      box.append(bar);
+    } catch { /* an older rules build: no meter */ }
+  }
   for (const [group, rows] of ROMANCE_MENU) {
     const g = document.createElement('div');
     g.className = 'group';
     g.textContent = t(`social.romance.group.${group}`);
     box.append(g);
     for (const [kind, emoji] of rows) {
+      if (kind === 'anniversary' && !ann) continue;
       const b = document.createElement('button');
       b.type = 'button';
       b.setAttribute('role', 'menuitem');
@@ -44,9 +76,34 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
       hint.textContent = t(`social.romance.${kind}.hint`);
       txt.append(hint);
       b.append(ico, txt);
-      b.addEventListener('click', () => { close(); controller.romance?.(kind); });
+      b.addEventListener('click', () => {
+        close();
+        if (kind === 'letter') writeLetter({ controller, name });
+        else controller.romance?.(kind);
+      });
       box.append(b);
     }
+    // a letter waits for me: open it right here; a ride on someone's back: get down
+    if (group === 'letters' && letter) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'has-letter';
+      b.setAttribute('role', 'menuitem');
+      b.innerHTML = '<span class="ico" aria-hidden="true">💌</span><span></span>';
+      b.lastChild.textContent = t('social.romance.readLetter', { name });
+      b.addEventListener('click', () => { close(); readLetter({ controller, letter, name }); });
+      box.append(b);
+    }
+  }
+  const carry = st?.farm?.coop?.carry;
+  if (carry && (carry.by === me || carry.rider === me) && store.now() < carry.until) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.innerHTML = '<span class="ico" aria-hidden="true">⬇️</span><span></span>';
+    b.lastChild.textContent = t(carry.rider === me ? 'social.romance.getDown' : 'social.romance.putDown');
+    b.addEventListener('click', () => { close(); controller.romance?.('getDown'); });
+    box.insertBefore(b, box.children[2] ?? null);
   }
   const r = anchor && anchor.getClientRects().length ? anchor.getBoundingClientRect() : null;
   const x = at ? at.x : r ? r.left : innerWidth / 2 - 136;
@@ -78,9 +135,9 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
 }
 
 /** The fade to black of a goodnight or a candlelit date: about 5 s, then the farm comes back. */
-export function fadeToBlack(kind, { name, dish = null, ms = 5600, delay = 3000 } = {}) {
+export function fadeToBlack(kind, { name, dish = null, ms = 5600, delay = 3000, ann = null, annN = null } = {}) {
   // the two play their goodnight / dinner animation on the farm first (avatars-view), then the screen fades
-  if (delay > 0) { setTimeout(() => fadeToBlack(kind, { name, dish, ms, delay: 0 }), delay); return; }
+  if (delay > 0) { setTimeout(() => fadeToBlack(kind, { name, dish, ms, delay: 0, ann, annN }), delay); return; }
   if (typeof document === 'undefined') return;
   document.querySelector('.romance-fade')?.remove();
   const el = document.createElement('div');
@@ -90,18 +147,99 @@ export function fadeToBlack(kind, { name, dish = null, ms = 5600, delay = 3000 }
   scene.className = 'scene';
   // drawn with CSS (no emoji): a glowing crescent moon over twinkling stars, or two candles with flickering flames
   const big = document.createElement('div');
-  big.className = kind === 'date' ? 'art candles' : 'art moon';
+  const candles = kind === 'date' || kind === 'anniversary';
+  big.className = candles ? 'art candles' : 'art moon';
   big.setAttribute('aria-hidden', 'true');
-  if (kind === 'date') for (let i = 0; i < 2; i++) { const c = document.createElement('i'); c.className = 'candle'; c.append(document.createElement('b')); big.append(c); }
+  if (candles) for (let i = 0; i < 2; i++) { const c = document.createElement('i'); c.className = 'candle'; c.append(document.createElement('b')); big.append(c); }
   else for (let i = 0; i < 7; i++) { const st = document.createElement('i'); st.className = `star s${i}`; big.append(st); }
   const line = document.createElement('span');
-  line.textContent = t(`social.romance.fade.${kind === 'date' ? 'date' : 'goodnight'}`, { name });
+  const key = ['date', 'anniversary'].includes(kind) ? kind : 'goodnight';
+  line.textContent = kind === 'anniversary' ? t(`social.romance.fade.anniversary.${ann === 'year' ? 'year' : 'month'}`, { name, n: annN ?? 1 })
+    : t(`social.romance.fade.${key}`, { name });
   const sub = document.createElement('small');
-  sub.textContent = t(`social.romance.fade.${kind === 'date' ? 'date' : 'goodnight'}.sub`, { dish: dish ?? '' });
+  sub.textContent = t(`social.romance.fade.${key}.sub`, { dish: dish ?? '' });
   scene.append(big, line, sub);
   el.append(scene);
   document.body.append(el);
   requestAnimationFrame(() => el.classList.add('on'));
   setTimeout(() => el.classList.remove('on'), ms - 1300);
   setTimeout(() => el.remove(), ms);
+}
+
+// ---- love letters (2026-12-03) -------------------------------------------------------------------------------------
+
+function sheet(className) {
+  document.querySelector('.love-letter')?.remove();
+  const layer = document.createElement('div');
+  layer.className = `love-letter ${className}`;
+  layer.setAttribute('role', 'dialog');
+  layer.setAttribute('aria-modal', 'true');
+  const paper = document.createElement('div');
+  paper.className = 'paper-sheet';
+  layer.append(paper);
+  const close = () => { layer.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  layer.addEventListener('pointerdown', (e) => { if (e.target === layer) close(); });
+  document.body.append(layer);
+  return { layer, paper, close };
+}
+
+/** The writing sheet: a lined paper, a heart wax seal to send. */
+export function writeLetter({ controller, name }) {
+  const { paper, close } = sheet('write');
+  const h = document.createElement('h3');
+  h.textContent = t('social.romance.letter.to', { name });
+  const area = document.createElement('textarea');
+  area.maxLength = COOP.letters.maxChars;
+  area.rows = 6;
+  area.placeholder = t('social.romance.letter.placeholder');
+  area.setAttribute('aria-label', t('social.romance.letter.to', { name }));
+  const count = document.createElement('small');
+  const upd = () => { count.textContent = `${area.value.length} / ${COOP.letters.maxChars}`; };
+  area.addEventListener('input', upd);
+  upd();
+  const row = document.createElement('div');
+  row.className = 'row';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'ghost';
+  cancel.textContent = t('social.romance.letter.cancel');
+  cancel.addEventListener('click', close);
+  const send = document.createElement('button');
+  send.type = 'button';
+  send.className = 'seal';
+  send.textContent = t('social.romance.letter.send');
+  send.addEventListener('click', () => {
+    const text = area.value.trim();
+    if (!text) { area.focus(); return; }
+    if (controller.romance?.('letter', { text })) {
+      paper.classList.add('sealed');
+      setTimeout(close, 650);
+    }
+  });
+  row.append(cancel, send);
+  paper.append(h, area, count, row);
+  setTimeout(() => area.focus(), 0);
+}
+
+/** The letter, opened: the envelope unfolds, the words appear; reading it tells the rules (readLetter). */
+export function readLetter({ controller, letter, name }) {
+  const { paper, close } = sheet('read');
+  const h = document.createElement('h3');
+  h.textContent = t('social.romance.letter.from', { name });
+  const body = document.createElement('p');
+  body.className = 'words';
+  body.textContent = letter.text;
+  const sign = document.createElement('p');
+  sign.className = 'sign';
+  sign.textContent = t('social.romance.letter.sign', { name });
+  const ok = document.createElement('button');
+  ok.type = 'button';
+  ok.className = 'seal';
+  ok.textContent = t('social.romance.letter.keep');
+  ok.addEventListener('click', close);
+  paper.append(h, body, sign, ok);
+  controller.romance?.('readLetter');
+  setTimeout(() => ok.focus(), 0);
 }

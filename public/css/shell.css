@@ -1637,3 +1637,33 @@ body.motion-reduced #boot.lifting { transition-duration: 1ms; }
 @media (prefers-reduced-motion: reduce) { body:not(.motion-set) .romance-fade { transition: none; } body:not(.motion-set) .romance-fade .art, body:not(.motion-set) .romance-fade .art * { animation: none; } body:not(.motion-set) .romance-fade .art::before { animation: none; } }
 body.motion-reduced .romance-fade { transition: none; }
 body.motion-reduced .romance-fade .art, body.motion-reduced .romance-fade .art *, body.motion-reduced .romance-fade .art::before { animation: none; }
+
+/* Romance menu extras (2026-12-03): the love level meter and the days together */
+.romance-menu .love { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; margin: 0 6px 6px; }
+.romance-menu .love .lv { font: 800 .8125rem/1 var(--font-ui); color: #B02A4A; }
+.romance-menu .love .meter { height: 10px; border-radius: 5px; background: #FBE0E6; box-shadow: inset 0 0 0 1px #E9B2BF; overflow: hidden; }
+.romance-menu .love .meter i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #FF9FB0, #FF5A7A); transition: width .4s; }
+.romance-menu .love .days { grid-column: 1 / -1; font: 600 .75rem/1.2 var(--font-ui); color: var(--ink-500, #7A5A3A); }
+.romance-menu button.has-letter { background: #FFE6EC; }
+
+/* Love letters (2026-12-03): a lined sheet to write on and a wax seal; the opened letter unfolds */
+.love-letter { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(40, 14, 24, .45); pointer-events: auto; }
+.love-letter .paper-sheet { width: min(92vw, 420px); padding: 22px 24px 18px; border-radius: 6px; color: #4A2A1A;
+  background: repeating-linear-gradient(#FFFBF2 0 27px, #F1D8C8 27px 28px); box-shadow: 0 0 0 3px #E8C9A8, 0 18px 40px rgba(40, 14, 24, .4);
+  transform-origin: 50% 100%; animation: letter-open .55s var(--ease-back, ease-out); }
+.love-letter h3 { margin: 0 0 10px; font: 800 1.125rem/1.3 var(--font-ui); color: #B02A4A; }
+.love-letter textarea { width: 100%; box-sizing: border-box; border: 0; resize: none; background: transparent; color: #4A2A1A;
+  font: 600 1.0625rem/28px var(--font-ui); outline: none; }
+.love-letter small { display: block; text-align: right; color: #A07A64; font-size: .75rem; }
+.love-letter .words { white-space: pre-wrap; font: 600 1.125rem/28px var(--font-ui); margin: 0 0 12px; }
+.love-letter .sign { text-align: right; font-style: italic; margin: 0 0 14px; color: #8A4A3A; }
+.love-letter .row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+.love-letter button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; cursor: pointer; font: 800 .9375rem/1 var(--font-ui); }
+.love-letter button.ghost { background: transparent; color: #8A4A3A; }
+.love-letter button.seal { background: radial-gradient(circle at 35% 35%, #E0405E, #A3122F); color: #FFF2F4; box-shadow: 0 3px 0 #6E0B20; }
+.love-letter .read button.seal, .love-letter.read button.seal { display: block; margin-left: auto; }
+.love-letter .paper-sheet.sealed { animation: letter-seal .65s ease-in forwards; }
+@keyframes letter-open { from { transform: scaleY(.1) translateY(40px); opacity: 0; } 70% { transform: scaleY(1.04); } }
+@keyframes letter-seal { to { transform: scale(.2) translateY(-200px) rotate(-12deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body:not(.motion-set) .love-letter .paper-sheet { animation: none; } }
+body.motion-reduced .love-letter .paper-sheet { animation: none; }

@@ -89,7 +89,7 @@ export function createSocial(S) {
   const romanceBtn = h('button.social-btn.romance-btn', { type: 'button', 'aria-haspopup': 'menu', on: { click: () => romanceMenu(romanceBtn) } },
     h('span.gift-ico', { 'aria-hidden': 'true' }, '💞'), h('span.key', { 'aria-hidden': 'true' }, 'L'));
   function romanceMenu(anchor, at = null) {
-    import('./romance.js').then((m) => m.openRomance({ controller, anchor, at }));
+    import('./romance.js').then((m) => m.openRomance({ controller, anchor, at, store }));
   }
   const chatBtn = h('button.social-btn', { type: 'button', 'aria-expanded': 'false', on: { click: () => toggleChat() } }, svgIcon('chat', 30));
   // M21 (features#F1): "Leave a surprise" for the partner: features' gift sheet (ui/panels/gift.js openGiftSheet)

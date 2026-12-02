@@ -45,9 +45,12 @@ function randomGoalsAction(rnd, s, bench, hen) {
     case 'stand': return [type, {}];
     case 'highFive': return [type, {}];
     case 'stargaze': return [type, { id: bench }];
-    case 'moment': return [type, { kind: pick(['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage']) }];
+    case 'moment': return [type, { kind: pick(['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'piggyback', 'feed']) }];
+    case 'loveLetter': return [type, { text: pick(['hi ♥', 'see you at the pond', '']) || 'x' }];
+    case 'readLetter': return [type, {}];
+    case 'carryEnd': return [type, {}];
     case 'cuddle': return [type, { id: bench }];
-    case 'homeMoment': return [type, { kind: pick(['goodnight', 'date']), id: Object.keys(s.farm.objects).find((k) => s.farm.objects[k].def === 'farmhouse') ?? 'none' }];
+    case 'homeMoment': return [type, { kind: pick(['goodnight', 'date', 'anniversary']), id: Object.keys(s.farm.objects).find((k) => s.farm.objects[k].def === 'farmhouse') ?? 'none' }];
     case 'shareCake': return [type, rnd() < 0.5 ? { id: bench } : { id: bench, confirm: ['RESERVED'] }];
     case 'keepsake': return [type, rnd() < 0.5 ? { item: 'wheat', ...(rnd() < 0.5 ? { note: 'for you' } : {}) }
       : { item: 'egg', confirm: ['RESERVED'] }];

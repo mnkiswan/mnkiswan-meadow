@@ -17,6 +17,9 @@
 //   homeMoment { kind, id }   at the farmhouse `id` (COOP.home): 'goodnight' (bed together: a Spark + a Heart) or 'date'
 //                             (a candlelit dinner: one dish from the Barn, 2 Hearts); both choose the same kind within
 //                             windowMs, each within reach10 of the farmhouse (server-observed ext.near); once a day each
+//   loveLetter { text }       a sealed letter for the partner (farm.coop.letters[to] = { by, at, text }), COOP.letters
+//   readLetter {}             open the letter waiting for me: it is gone, +COOP.letters.hearts each (first a day)
+//   carryEnd  {}              a piggyback ride ends (either of the two)
 //   highFive  {}              both press within COOP.highFive.windowMs with avatars within radius tiles: a Spark
 //                             (+10 % personal XP for 10 min) for both, 30-min cooldown, +1 Heart each (first 3 a day)
 //   keepsake  { item, to?, note? }  once a day per giver: one farm-produced good from the Barn, WRAPPED: release 1.0
@@ -154,10 +157,16 @@ export const stargaze = {
   },
 };
 
+/** The fruit feeding each other would use now (the first of COOP.moments.fruits beyond its Keep N), or null. */
+export function feedFruit(state) {
+  return COOP.moments.fruits.find((it) => available(state, it) > keptN(state, it)) ?? null;
+}
+
 export const moment = {
   schema: { kind: V.oneOf(...COOP.moments.kinds) },
   check(state, a, ctx) {
-    return othersOf(state, ctx.pid).length ? null : ERR.NOT_READY;
+    if (!othersOf(state, ctx.pid).length) return ERR.NOT_READY;
+    return a.kind === 'feed' && !feedFruit(state) ? ERR.NO_ITEMS : null;
   },
   apply(tx, a, ctx) {
     const m = COOP.moments;
@@ -174,7 +183,11 @@ export const moment = {
       }
       // holding hands: the two walk hand in hand for a while (avatars-view draws the joined hands)
       if (a.kind === 'hold_hands') tx.set(['farm', 'coop', 'hands'], { a: j.by, b: ctx.pid, until: ctx.now + m.handsMs });
-      tx.emit({ e: 'moment', kind: a.kind, a: j.by, b: ctx.pid, hearts, by: ctx.pid });
+      // a piggyback ride: the one who asked (j.by) rides on the back of the one who answered
+      if (a.kind === 'piggyback') tx.set(['farm', 'coop', 'carry'], { by: ctx.pid, rider: j.by, until: ctx.now + m.carryMs });
+      let item = null;
+      if (a.kind === 'feed') { item = feedFruit(tx.state); consume(tx, item, 1); }
+      tx.emit({ e: 'moment', kind: a.kind, a: j.by, b: ctx.pid, hearts, by: ctx.pid, ...(item ? { item } : {}) });
       if (hearts > 0) feedAdd(tx, ctx, { k: 'moment', m: a.kind, a: j.by, b: ctx.pid });
     } else {
       tx.set(['farm', 'coop', 'moment'], { by: ctx.pid, at: ctx.now, k: a.kind });
@@ -182,6 +195,76 @@ export const moment = {
     }
   },
 };
+
+// ---- love letters, the piggyback's end, the love level, anniversaries (2026-12-03) ------------------------------
+
+export const loveLetter = {
+  schema: { text: V.text(COOP.letters.maxChars) },
+  check(state, a, ctx) {
+    if (!partnerOf(state, ctx.pid)) return ERR.NOT_READY;
+    return capUsed(state, ctx.pid, 'letter', dayOf(state, ctx.now)) >= COOP.letters.perDay ? ERR.CAP : null;
+  },
+  apply(tx, a, ctx) {
+    const to = partnerOf(tx.state, ctx.pid);
+    capTake(tx, ctx.pid, 'letter', COOP.letters.perDay, dayOf(tx.state, ctx.now), 1);
+    if (!tx.get(['farm', 'coop', 'letters'])) tx.set(['farm', 'coop', 'letters'], {});
+    tx.set(['farm', 'coop', 'letters', to], { by: ctx.pid, at: ctx.now, text: a.text });
+    tx.emit({ e: 'letterSent', to, by: ctx.pid });
+    feedAdd(tx, ctx, { k: 'moment', m: 'letter', a: ctx.pid, b: to });
+  },
+};
+
+export const readLetter = {
+  schema: {},
+  check(state, a, ctx) {
+    const l = state.farm.coop.letters;
+    return l && Object.hasOwn(l, ctx.pid) ? null : ERR.NOT_FOUND;
+  },
+  apply(tx, a, ctx) {
+    const l = tx.get(['farm', 'coop', 'letters', ctx.pid]);
+    tx.del(['farm', 'coop', 'letters', ctx.pid]);
+    const day = dayOf(tx.state, ctx.now);
+    if (capTake(tx, ctx.pid, 'letterRead', 1, day, 1) > 0) {
+      for (const pid of [ctx.pid, l.by]) {
+        if (!hasPlayer(tx.state, pid)) continue;
+        addHearts(tx, pid, COOP.letters.hearts);
+        tx.emit({ e: 'hearts', pid, n: COOP.letters.hearts, why: 'letter' });
+      }
+    }
+    tx.emit({ e: 'letterRead', from: l.by, at: l.at, by: ctx.pid });
+  },
+};
+
+export const carryEnd = {
+  schema: {},
+  check(state, a, ctx) {
+    const c = state.farm.coop.carry;
+    return c && (c.by === ctx.pid || c.rider === ctx.pid) && ctx.now < c.until ? null : ERR.ALREADY_DONE;
+  },
+  apply(tx, a, ctx) {
+    tx.set(['farm', 'coop', 'carry'], null);
+    tx.emit({ e: 'carryEnded', by: ctx.pid });
+  },
+};
+
+/** Both farmers' Hearts together and the love level they reach: { hearts, level, from, next } (next null at the top). */
+export function loveLevel(state) {
+  const hearts = Object.values(state.players).reduce((n, p) => n + (Number.isSafeInteger(p.hearts) ? p.hearts : 0), 0);
+  const L = COOP.love.levels;
+  let i = 0;
+  while (i + 1 < L.length && hearts >= L[i + 1]) i++;
+  return { hearts, level: i + 1, from: L[i], next: i + 1 < L.length ? L[i + 1] : null };
+}
+
+/** The farm days since the farm began, and today's anniversary ({ kind: 'month' | 'year', n }) or null. */
+export function anniversaryOf(state, now) {
+  const days = dayOf(state, now) - dayOf(state, state.meta.createdAt);
+  const A = COOP.anniversary;
+  let today = null;
+  if (days > 0 && days % A.yearDays === 0) today = { kind: 'year', n: days / A.yearDays };
+  else if (days > 0 && days % A.monthDays === 0) today = { kind: 'month', n: days / A.monthDays };
+  return { days: Math.max(0, days), today };
+}
 
 /** Why `pid` cannot cuddle on bench `id` at `now`, or null. */
 export function cuddleCode(state, pid, id, now) {
@@ -223,6 +306,7 @@ export function homeCode(state, pid, kind, id, now, ext = null) {
   if (Number.isFinite(near) && near > COOP.home.reach10) return ERR.TOO_FAR;
   if (capUsed(state, pid, kind, dayOf(state, now)) >= COOP.home.perDay) return ERR.ALREADY_DONE;
   if (kind === 'date' && !dateDish(state)) return ERR.NO_ITEMS;
+  if (kind === 'anniversary' && !anniversaryOf(state, now).today) return ERR.NOT_READY;
   return null;
 }
 
@@ -238,7 +322,8 @@ export const homeMoment = {
       && capUsed(tx.state, j.by, a.kind, dayOf(tx.state, ctx.now)) < H.perDay) {
       tx.set(['farm', 'coop', 'home'], null);
       const day = dayOf(tx.state, ctx.now);
-      const k = H[a.kind];
+      const ann = a.kind === 'anniversary' ? anniversaryOf(tx.state, ctx.now).today : null;
+      const k = ann ? { hearts: COOP.anniversary[ann.kind].hearts, sparkMs: COOP.anniversary.sparkMs } : H[a.kind];
       let dish = null;
       if (a.kind === 'date') { dish = dateDish(tx.state); consume(tx, dish, 1); }
       for (const pid of [j.by, ctx.pid]) {
@@ -252,7 +337,7 @@ export const homeMoment = {
         }
       }
       tx.emit({ e: 'homeMoment', kind: a.kind, id: a.id, a: j.by, b: ctx.pid, hearts: k.hearts, dish,
-        until: k.sparkMs ? ctx.now + k.sparkMs : null, by: ctx.pid });
+        until: k.sparkMs ? ctx.now + k.sparkMs : null, ...(ann ? { ann: ann.kind, n: ann.n } : {}), by: ctx.pid });
       feedAdd(tx, ctx, { k: 'moment', m: a.kind, a: j.by, b: ctx.pid, ...(dish ? { item: dish } : {}) });
     } else {
       tx.set(['farm', 'coop', 'home'], { by: ctx.pid, at: ctx.now, k: a.kind });

@@ -47,8 +47,19 @@ export const COOP = {
   // 2026-12-03 (owner: "not able to kiss"): 10 s to answer and 3 tiles apart, so the partner has time to read the invite
   // 2026-12-03 (owner: "the game is for adults, more intimate"): a kiss on the lips (`smooch`), holding hands (the two
   // walk hand in hand for `handsMs`) and a shoulder massage. Fade-to-black intimacy only, never explicit
-  moments: { kinds: ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage'], windowMs: sec(10), radius: 3,
-    hearts: 1, perDay: 1, handsMs: min(10), m: 'M1a' },
+  // 2026-12-03 (later): a piggyback ride (the one who asks rides on the other's back for `carryMs`) and feeding each
+  // other (one fruit from the Barn: the first of `fruits` there)
+  moments: { kinds: ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'piggyback', 'feed'],
+    windowMs: sec(10), radius: 3, hearts: 1, perDay: 1, handsMs: min(10), carryMs: min(2),
+    fruits: ['strawberry', 'cherry', 'raspberry', 'blueberry', 'apple', 'watermelon'], m: 'M1a' },
+  /** Love letters (2026-12-03): a sealed letter for the partner (at most `maxChars`), `perDay` a day per writer; the
+   * partner opens it from the Romance menu: +`hearts` Heart each, for the first letter opened a day. */
+  letters: { maxChars: 280, perDay: 3, hearts: 1, m: 'M1a' },
+  /** Love level (2026-12-03): both farmers' Hearts together climb these thresholds (shown in the Romance menu). */
+  love: { levels: [0, 10, 30, 60, 100, 160, 240, 350, 500, 700, 1000], m: 'M1a' },
+  /** Anniversaries (2026-12-03): every `monthDays` farm days since the farm began a monthly one, every `yearDays` a
+   * yearly one; celebrated together at the farmhouse (`homeMoment` kind 'anniversary'): Hearts and a long Spark. */
+  anniversary: { monthDays: 30, yearDays: 365, month: { hearts: 3 }, year: { hearts: 10 }, sparkMs: h(1), m: 'M1a' },
   /** Cuddling on the bench (2026-12-03): both seated on one bench, heads together: +`hearts` each, once a farm day. */
   cuddle: { hearts: 1, perDay: 1, m: 'M1a' },
   /** Moments at the farmhouse (2026-12-03), fade to black on both screens. Both choose the same within `windowMs`, each
@@ -56,7 +67,7 @@ export const COOP = {
    *   goodnight  going to bed together: "Well rested together", a Spark (+10 % personal XP) for `sparkMs`, +1 Heart each
    *   date       a candlelit dinner: one dish from the Barn (the first of `dishes` there), +2 Hearts each
    * Each once a farm day per farmer. The rules never read the sky; the client offers goodnight at dusk and night. */
-  home: { kinds: ['goodnight', 'date'], windowMs: sec(30), reach10: 40, perDay: 1,
+  home: { kinds: ['goodnight', 'date', 'anniversary'], windowMs: sec(30), reach10: 40, perDay: 1,
     goodnight: { hearts: 1, sparkMs: min(30) },
     date: { hearts: 2, dishes: ['pumpkin_soup', 'potato_gratin', 'pizza', 'omelette', 'pancakes', 'apple_pie',
       'cherry_pie', 'lemon_cake', 'chocolate_cake', 'sweetheart_cake'] },

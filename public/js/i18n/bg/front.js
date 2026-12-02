@@ -11,6 +11,7 @@ export default {
   'front.act.starSub': 'в GitHub',
   'front.act.github': 'Отвори GitHub',
   'front.act.ttl': 'Изоставена за седмица ферма се изтрива.',
+  'front.adult': 'За възрастни: романтични мигове между партньори (целувки, гушкане, лягане заедно, винаги със затъмнение).',
 
   // starting a farm (js/landing.js)
   'front.start.busy': 'Засаждаме фермата ти…',

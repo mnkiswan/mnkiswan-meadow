@@ -286,6 +286,16 @@ export function createController({
     }
   };
   if (view && typeof view.skyNight === 'function') setSkyProbe(() => view.skyNight());
+  // a piggyback ride (farm.coop.carry, 2026-12-03): the rider's farmer keeps up with the one carrying them (the rider's
+  // own true position follows, so both screens agree where the two are); the ride ends by itself after carryMs
+  const carryTimer = setInterval(() => {
+    const c = store.ready ? store.state?.farm?.coop?.carry : null;
+    if (!c || c.rider !== me() || store.now() >= c.until) return;
+    const pose = view.partner?.pose?.(c.by);
+    if (!pose) return;
+    if (Math.hypot(pose.x - avatar.pose.x, pose.z - avatar.pose.z) > 0.8) avatar.walkTo(Math.floor(pose.x), Math.floor(pose.z), 1, 1);
+  }, 300);
+  carryTimer?.unref?.();                                    // never keeps a test process (node) alive
   const savedCrop = session.get('hh.crop');
   // wave 4 (wish 2): what the Compost Scoop spreads, Compost or Fertilizer (the ui's strip over the toolbar picks it)
   // seeding (release 1.0 M2): the Hand holds the crop the seed picker gave it and plants it on empty plots
@@ -1820,12 +1830,28 @@ export function createController({
    * hold hands, massage, slow dance) ask the partner; bench ones (cuddle, stargaze, cake) need the two seated on one
    * bench; farmhouse ones (goodnight, date) walk my farmer to the farmhouse first, then ask there.
    */
-  function romance(kind) {
+  function romance(kind, args = {}) {
     if (!store.ready || !store.state) return false;
+    // love letters and the piggyback's end (2026-12-03): plain actions
+    if (kind === 'letter') {
+      const code = canRun(store, 'loveLetter', { text: args.text });
+      if (code) { toast(i18n.t(code === ERR.CAP ? 'game.romance.letterCap' : 'game.romance.letterBad'), { kind: 'love', ms: 4000 }); return false; }
+      store.act('loveLetter', { text: args.text });
+      toast(i18n.t('game.romance.letterSent'), { kind: 'love', ms: 3500 });
+      return true;
+    }
+    if (kind === 'readLetter') {
+      if (canRun(store, 'readLetter', {}) !== null) return false;
+      store.act('readLetter', {});
+      viewSocial('emote', me(), 'invite');
+      return true;
+    }
+    if (kind === 'getDown') return canRun(store, 'carryEnd', {}) === null ? store.act('carryEnd', {}).ok !== false : false;
     const pid = partnerPid();
     const name = pid ? store.state.players[pid]?.name ?? i18n.t('common.partner') : null;
     if (!pid) { toast(i18n.t('game.moment.alone'), { kind: 'love' }); return false; }
     if (COOP.moments.kinds.includes(kind)) {
+      if (kind === 'feed' && canRun(store, 'moment', { kind }) === ERR.NO_ITEMS) { toast(i18n.t('game.romance.noFruit'), { kind: 'love', ms: 4000 }); return false; }
       if (EMOTES.includes(kind)) return emote(kind);
       viewSocial('emote', me(), 'invite');                  // the arms open: body language, no bubble
       audio?.play('emote');
@@ -1841,11 +1867,11 @@ export function createController({
       store.act(type, { id: seat.id });
       return true;
     }
-    if (kind === 'goodnight' || kind === 'date') {
+    if (COOP.home.kinds.includes(kind)) {
       const id = farmhouseId();
       if (!id) return false;
       const code = canRun(store, 'homeMoment', { kind, id });
-      if (code) { toast(i18n.t(code === ERR.NO_ITEMS ? 'game.romance.noDish' : code === ERR.ALREADY_DONE ? 'game.romance.today' : 'game.romance.home', { name }), { kind: 'love', ms: 4500 }); return false; }
+      if (code) { toast(i18n.t(code === ERR.NO_ITEMS ? 'game.romance.noDish' : code === ERR.ALREADY_DONE ? 'game.romance.today' : code === ERR.NOT_READY && kind === 'anniversary' ? 'game.romance.notAnniversary' : 'game.romance.home', { name }), { kind: 'love', ms: 4500 }); return false; }
       const o = store.state.farm.objects[id];
       const def = defOf('farmhouse');
       const [w, d] = def && def.size ? footprint(def, o.rot ?? 0) : [4, 4];

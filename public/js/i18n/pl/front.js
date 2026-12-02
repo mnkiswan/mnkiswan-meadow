@@ -10,6 +10,7 @@ export default {
   'front.act.starSub': 'na GitHubie',
   'front.act.github': 'Otwórz GitHub',
   'front.act.ttl': 'Farmy nieodwiedzane przez 7 dni są usuwane.',
+  'front.adult': 'Dla dorosłych: romantyczne chwile partnerów (pocałunki, przytulanie, wspólne pójście spać, zawsze z wyciemnieniem).',
 
   // starting a farm (js/landing.js)
   'front.start.busy': 'Sadzimy twoją farmę…',

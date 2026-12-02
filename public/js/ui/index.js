@@ -1154,7 +1154,7 @@ function onFx(ev, by) {
     case 'momentWait':
       // the partner chose a hug / kiss / slow dance: say who and how to answer (the same choice on the emote wheel)
       // 2026-12-03: one press on the toast answers it (no hunting for the same emote on the wheel within 10 s)
-      if (other && ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'goodnight', 'date'].includes(ev.kind)) {
+      if (other && ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'goodnight', 'date', 'piggyback', 'feed', 'anniversary'].includes(ev.kind)) {
         mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), {
           kind: 'love', ms: 9000,
           action: { label: t(`shell.moment.answer.${ev.kind}`), fn: () => (S.controller.romance ? S.controller.romance(ev.kind) : S.controller.emote?.(ev.kind)) },
@@ -1167,9 +1167,24 @@ function onFx(ev, by) {
       if (ev.a !== me && ev.b !== me) return;
       const partner = ev.a === me ? ev.b : ev.a;
       const name = st?.players?.[partner]?.name ?? t('common.partner');
-      import('./romance.js').then((m) => m.fadeToBlack(ev.kind, { name, dish: ev.dish ? N(ev.dish) : null }));
+      import('./romance.js').then((m) => m.fadeToBlack(ev.kind, { name, dish: ev.dish ? N(ev.dish) : null, ann: ev.ann ?? null, annN: ev.n ?? null }));
       return;
     }
+    case 'letterSent':
+      // a sealed love letter for me (2026-12-03): one press opens it
+      if (other && ev.to === S.store.pid) {
+        mods.toasts.toast(t('shell.letter.arrived', { name: other.name }), {
+          kind: 'love', ms: 12000,
+          action: {
+            label: t('shell.letter.read'),
+            fn: () => {
+              const letter = S.store.state?.farm?.coop?.letters?.[S.store.pid];
+              if (letter) import('./romance.js').then((m) => m.readLetter({ controller: S.controller, letter, name: other.name }));
+            },
+          },
+        });
+      }
+      return;
     case 'highFiveWait':
       // a phone has no T key: the hint in brackets goes for a finger (QA r1 S-16)
       if (other) mods.toasts.toast(touchText(t('shell.highFiveWait', { name: other.name }), touchPlayer(S.controller)), { kind: 'love', ms: 3000 });
@@ -1188,7 +1203,7 @@ export function heartsLine(state, me, ev) {
   const partner = Object.keys(state?.players ?? {}).find((p) => p !== me);
   if (!partner) return null;
   const them = state.players[partner]?.name ?? t('common.partner');
-  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake', 'cake', 'stargaze', 'hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'cuddle', 'goodnight', 'date'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them }) : '';
+  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake', 'cake', 'stargaze', 'hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'cuddle', 'goodnight', 'date', 'letter', 'piggyback', 'feed', 'anniversary'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them }) : '';
   return `+${ev.n} ♥${why ? `  ${why}` : ''}`;
 }
 
