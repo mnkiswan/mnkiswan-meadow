@@ -50,7 +50,7 @@ export default {
   'social.romance.date.hint': 'В къщата: едно ястие от хамбара, +2 ♥',
   'social.romance.goodnight': 'Лека нощ заедно',
   'social.romance.goodnight.hint': 'Лягате си заедно: отпочинали, +10% опит за 30 мин',
-  'social.romance.fade.goodnight': 'Лека нощ, {name} 💤',
+  'social.romance.fade.goodnight': 'Лека нощ, {name}',
   'social.romance.fade.goodnight.sub': 'Отпочинали заедно: +10% опит за 30 минути',
   'social.romance.fade.date': 'Вечеря на свещи с {name}',
   'social.romance.fade.date.sub': '{dish}, тиха музика и вие двамата',

@@ -78,7 +78,7 @@ export default {
   'social.romance.date.hint': 'W domu: jedno danie ze Stodoły, +2 ♥',
   'social.romance.goodnight': 'Dobranoc razem',
   'social.romance.goodnight.hint': 'Idźcie razem spać: wypoczęci, +10% PD przez 30 min',
-  'social.romance.fade.goodnight': 'Dobranoc, {name} 💤',
+  'social.romance.fade.goodnight': 'Dobranoc, {name}',
   'social.romance.fade.goodnight.sub': 'Wypoczęci razem: +10% PD przez 30 minut',
   'social.romance.fade.date': 'Kolacja przy świecach z: {name}',
   'social.romance.fade.date.sub': '{dish}, cicha muzyka i wy dwoje',

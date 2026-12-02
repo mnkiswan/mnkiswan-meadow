@@ -78,7 +78,9 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
 }
 
 /** The fade to black of a goodnight or a candlelit date: about 5 s, then the farm comes back. */
-export function fadeToBlack(kind, { name, dish = null, ms = 5200 } = {}) {
+export function fadeToBlack(kind, { name, dish = null, ms = 5600, delay = 3000 } = {}) {
+  // the two play their goodnight / dinner animation on the farm first (avatars-view), then the screen fades
+  if (delay > 0) { setTimeout(() => fadeToBlack(kind, { name, dish, ms, delay: 0 }), delay); return; }
   if (typeof document === 'undefined') return;
   document.querySelector('.romance-fade')?.remove();
   const el = document.createElement('div');
@@ -86,10 +88,12 @@ export function fadeToBlack(kind, { name, dish = null, ms = 5200 } = {}) {
   el.setAttribute('role', 'status');
   const scene = document.createElement('div');
   scene.className = 'scene';
-  const big = document.createElement('span');
-  big.className = 'big';
+  // drawn with CSS (no emoji): a glowing crescent moon over twinkling stars, or two candles with flickering flames
+  const big = document.createElement('div');
+  big.className = kind === 'date' ? 'art candles' : 'art moon';
   big.setAttribute('aria-hidden', 'true');
-  big.textContent = kind === 'date' ? '🕯️🍷🕯️' : '🌙💞';
+  if (kind === 'date') for (let i = 0; i < 2; i++) { const c = document.createElement('i'); c.className = 'candle'; c.append(document.createElement('b')); big.append(c); }
+  else for (let i = 0; i < 7; i++) { const st = document.createElement('i'); st.className = `star s${i}`; big.append(st); }
   const line = document.createElement('span');
   line.textContent = t(`social.romance.fade.${kind === 'date' ? 'date' : 'goodnight'}`, { name });
   const sub = document.createElement('small');

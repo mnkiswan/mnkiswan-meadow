@@ -1615,9 +1615,25 @@ body.motion-reduced #boot.lifting { transition-duration: 1ms; }
   opacity: 0; transition: opacity 1.2s ease; }
 .romance-fade.on { opacity: 1; }
 .romance-fade .scene { text-align: center; color: #FFE6EC; font: 800 1.5rem/1.4 var(--font-ui); text-shadow: 0 2px 12px rgba(255, 90, 122, .45); }
-.romance-fade .scene .big { display: block; font-size: 3.5rem; margin-bottom: 10px; animation: romance-glow 2.4s ease-in-out infinite alternate; }
+.romance-fade .scene .art { position: relative; width: 180px; height: 120px; margin: 0 auto 18px; }
+.romance-fade .moon::before { content: ''; position: absolute; left: 62px; top: 10px; width: 64px; height: 64px; border-radius: 50%;
+  box-shadow: -14px 6px 0 0 #FFE9B0; filter: drop-shadow(0 0 14px rgba(255, 233, 176, .7)); animation: romance-glow 3s ease-in-out infinite alternate; }
+.romance-fade .moon .star { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #FFF; animation: romance-twinkle 1.8s ease-in-out infinite alternate; }
+.romance-fade .moon .s0 { left: 8px; top: 30px; } .romance-fade .moon .s1 { left: 30px; top: 80px; animation-delay: .3s; }
+.romance-fade .moon .s2 { left: 150px; top: 20px; animation-delay: .6s; } .romance-fade .moon .s3 { left: 166px; top: 70px; animation-delay: .9s; }
+.romance-fade .moon .s4 { left: 120px; top: 100px; animation-delay: 1.2s; } .romance-fade .moon .s5 { left: 46px; top: 4px; animation-delay: .45s; }
+.romance-fade .moon .s6 { left: 96px; top: 112px; animation-delay: .75s; }
+.romance-fade .candles { display: flex; justify-content: center; align-items: flex-end; gap: 46px; }
+.romance-fade .candle { position: relative; width: 22px; height: 70px; border-radius: 4px 4px 2px 2px; background: linear-gradient(90deg, #F4E6D2, #FFF8EE 45%, #E6D3B8); }
+.romance-fade .candle:nth-child(2) { height: 56px; }
+.romance-fade .candle b { position: absolute; left: 50%; bottom: 100%; width: 14px; height: 26px; margin: 0 0 2px -7px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 50% 70%, #FFF6C8 0 25%, #FFC24A 45%, #FF7A2E 75%, transparent 76%);
+  box-shadow: 0 0 22px 8px rgba(255, 170, 70, .45); transform-origin: 50% 100%; animation: romance-flicker .18s ease-in-out infinite alternate; }
+.romance-fade .candle:nth-child(2) b { animation-delay: .09s; }
+@keyframes romance-twinkle { from { opacity: .25; transform: scale(.7); } to { opacity: 1; transform: scale(1.2); } }
+@keyframes romance-flicker { from { transform: scaleY(1) rotate(-2deg); } to { transform: scaleY(1.12) rotate(2deg); } }
 .romance-fade .scene small { display: block; margin-top: 8px; font-size: 1rem; font-weight: 600; color: #FFC9D6; }
 @keyframes romance-glow { from { transform: scale(1); filter: drop-shadow(0 0 6px #FF9FB0); } to { transform: scale(1.08); filter: drop-shadow(0 0 18px #FF5A7A); } }
-@media (prefers-reduced-motion: reduce) { body:not(.motion-set) .romance-fade { transition: none; } body:not(.motion-set) .romance-fade .scene .big { animation: none; } }
+@media (prefers-reduced-motion: reduce) { body:not(.motion-set) .romance-fade { transition: none; } body:not(.motion-set) .romance-fade .art, body:not(.motion-set) .romance-fade .art * { animation: none; } body:not(.motion-set) .romance-fade .art::before { animation: none; } }
 body.motion-reduced .romance-fade { transition: none; }
-body.motion-reduced .romance-fade .scene .big { animation: none; }
+body.motion-reduced .romance-fade .art, body.motion-reduced .romance-fade .art *, body.motion-reduced .romance-fade .art::before { animation: none; }

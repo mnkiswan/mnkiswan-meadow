@@ -92,14 +92,14 @@ export async function loadCastSkin(body, driver) {
 
   let lastStaticStance;
   let staticPoseApplied = false;
-  function update({ time = 0, speed = 0, gesture, age = 0, tool, stance, still = false } = {}) {
-    if (still && staticPoseApplied && stance === lastStaticStance) {
+  function update({ time = 0, speed = 0, gesture, age = 0, tool, stance, still = false, extra = null } = {}) {
+    if (still && staticPoseApplied && stance === lastStaticStance && !extra) {
       root.position.y = driver.position.y;
       return;
     }
     staticPoseApplied = still;
     lastStaticStance = stance;
-    const pose = castMotion(time, speed, gesture, age, tool, stance, still);
+    const pose = castMotion(time, speed, gesture, age, tool, stance, still, extra);
     root.position.y = driver.position.y + pose.lift;
     root.rotation.set(pose.lean, 0, pose.sway);
     root.getWorldQuaternion(frame);
