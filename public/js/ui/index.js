@@ -1169,7 +1169,7 @@ export function heartsLine(state, me, ev) {
   const partner = Object.keys(state?.players ?? {}).find((p) => p !== me);
   if (!partner) return null;
   const them = state.players[partner]?.name ?? t('common.partner');
-  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them }) : '';
+  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake', 'cake'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them }) : '';
   return `+${ev.n} ♥${why ? `  ${why}` : ''}`;
 }
 

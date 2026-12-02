@@ -72,6 +72,7 @@ export default {
   'shell.hearts.tend': '{name} dba o twoje uprawy',
   'shell.hearts.highFive': 'Przybij piątkę!',
   'shell.hearts.keepsake': 'Pamiątka od: {name}',
+  'shell.hearts.cake': 'Tort dla zakochanych z: {name}',
   'shell.highFiveWait': '{name} unosi dłoń do piątki ✋ (T)',
 
   'shell.html.canvas': 'Farma. Kliknij grządkę, aby posadzić lub zebrać; Q i E obracają widok.',

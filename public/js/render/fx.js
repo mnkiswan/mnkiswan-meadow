@@ -1023,6 +1023,13 @@ export function createFx(layer, overlay, toScreenM, { iconRetryMs = 5000 } = {})
     f.burst('star', up(pos, 1.8), { n: 12, colors: ['#FFE27A', '#FFFFFF'], speed: 3, up: 2.5, size: 0.4, grav: 0.2, life: 0.8 });
     f.ring(up(pos, 1.6), { color: '#FFE27A', radius: 1.6, duration: 0.5 });
   });
+  // a Sweetheart Cake shared on the bench: the cake pops up between the two, hearts and a sugary sparkle
+  R.set('cakeShared', (f, ev, pos) => {
+    if (!pos) return;
+    f.float(pos, t('game.fx.cake', { n: ev.hearts ?? 1 }), { color: '#FFD1DC', icon: ev.item || 'sweetheart_cake', life: 1600 });
+    f.burst('heart', up(pos, 1.3), { n: 10, colors: ['#FF5A7A', '#FF9FB0', '#FFFFFF'], speed: 1.0, up: 2.2, size: 0.42, grav: -0.06, life: 1.8, delay: 0.2 });
+    f.burst('sparkle', up(pos, 1.0), { n: 14, colors: ['#FFE27A', '#FFFFFF', '#FF9FB0'], speed: 1.4, up: 1.8, size: 0.3, life: 1.0 });
+  });
   R.set('goldenHour', (f, ev, pos) => {
     f.burst('heart', up(pos, 1.2), { n: 12, colors: ['#FF5A7A', '#FFC83D', '#FF9FB0'], speed: 1.2, up: 2.5, size: 0.45, grav: -0.05, life: 2.0 });
     f.burst('glow', up(pos, 1.0), { n: 16, color: '#FFE27A', speed: 1.5, up: 0.5, size: 0.25, grav: -0.02, drag: 0.5, life: 3.0, spread: 3 });

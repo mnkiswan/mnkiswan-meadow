@@ -25,6 +25,7 @@ export default {
   'dock.verb.chop': 'Kliknij, aby ściąć',
   'dock.verb.sit': 'Kliknij, aby usiąść',
   'dock.verb.stand': 'Kliknij, aby wstać',
+  'dock.verb.cake': 'Kliknij, aby razem zjeść Tort dla zakochanych',
   'dock.verb.fish': 'Kliknij, aby usiąść i łowić ryby',
   'dock.verb.ride': 'Kliknij, aby pojechać',
   'dock.verb.open': 'Kliknij, aby otworzyć',

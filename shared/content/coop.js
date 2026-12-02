@@ -36,6 +36,10 @@ export const COOP = {
    * to both; 30-min cooldown; +1 Heart each for the first 3 a day. */
   highFive: { windowMs: 1500, radius: 2, sparkMs: min(10), xpBonusBp: 1000, cooldownMs: min(30), heartsFirst: 3,
     m: 'M1a' },
+  /** Sweetheart Cake on the bench (owner request 2026-12-02): with both farmers seated on one two-seat bench, either
+   * of them shares a Sweetheart Cake from the Barn and the two eat it together: +1 Heart each, once a farm day per
+   * farmer (the cake is baked at the Bakery as usual; this only gives it a sweeter use). */
+  cake: { item: 'sweetheart_cake', hearts: 1, perDay: 1, m: 'M1a' },
   /** #11 keepsake gift: once a day per giver, a bouquet from a flower crop or a farm-produced good; leaves the Barn,
    * goes to the partner's keepsake shelf. No coins.
    * Release 1.0 (D1 Surprise gifts, features#F1; M30; critique#29): the gift waits WRAPPED in front of the farmhouse

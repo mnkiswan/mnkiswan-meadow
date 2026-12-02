@@ -95,6 +95,8 @@ const EMOTE_SVG = {
   wow: '<circle cx="24" cy="24" r="19" fill="#FFD84A" stroke="#B8860B" stroke-width="2"/><circle cx="17" cy="19" r="3" fill="#5A3A1A"/><circle cx="31" cy="19" r="3" fill="#5A3A1A"/><ellipse cx="24" cy="32" rx="5" ry="6" fill="#8A2A1A"/>',
   sleepy: '<text x="8" y="34" font-size="22" font-weight="800" fill="#4AA8E8" font-family="sans-serif">z</text><text x="20" y="26" font-size="16" font-weight="800" fill="#4AA8E8" font-family="sans-serif">z</text><text x="30" y="18" font-size="12" font-weight="800" fill="#4AA8E8" font-family="sans-serif">z</text>',
   star: '<path d="M24 4l6 13 14 1-11 9 4 14-13-8-13 8 4-14-11-9 14-1z" fill="#FFC83D" stroke="#B8860B" stroke-width="2" stroke-linejoin="round"/>',
+  // a slice of Sweetheart Cake (the bench's shared cake, `cakeShared`): never a menu emote, so not in EMOTES
+  cake: '<path d="M6 30L38 18l4 10v12H6z" fill="#FFF1E0" stroke="#7A4B2C" stroke-width="2" stroke-linejoin="round"/><path d="M6 30L38 18l4 10" fill="none" stroke="#FF9FB0" stroke-width="4" stroke-linejoin="round"/><path d="M6 36h36" stroke="#FF5A7A" stroke-width="3"/><path d="M30 14c-4-3-6-6-3-8 2-1 3 1 3 2 0-1 1-3 3-2 3 2 1 5-3 8z" fill="#FF5A7A" stroke="#B02A4A" stroke-width="1.5"/>',
   cheer: '<path d="M8 40L20 12l16 16z" fill="#FFC83D" stroke="#B8860B" stroke-width="2" stroke-linejoin="round"/><circle cx="34" cy="10" r="3" fill="#FF5A7A"/><circle cx="41" cy="20" r="2.5" fill="#2BB3A3"/><circle cx="28" cy="5" r="2" fill="#4AA8E8"/><path d="M38 30l5 2M30 4l1-3" stroke="#FF7A6B" stroke-width="2.5" stroke-linecap="round"/>',
   dance: '<path d="M18 34V10l20-5v24" fill="none" stroke="#7A4BC2" stroke-width="3.5" stroke-linejoin="round"/><ellipse cx="13" cy="35" rx="6" ry="4.5" fill="#7A4BC2"/><ellipse cx="33" cy="30" rx="6" ry="4.5" fill="#7A4BC2"/>',
 };
@@ -1881,6 +1883,12 @@ export function createAvatarsView(layers, overlay, toScreen) {
     act,
     onEvent(ev, meta = {}) {
       if (ev && PET_EVENTS.has(ev.e)) { petEvent(ev); return; }
+      // a Sweetheart Cake shared on the bench: each of the two gets a slice (a cake bubble), the second a beat later
+      if (ev && ev.e === 'cakeShared') {
+        emote(ev.a, 'cake');
+        if (ev.b) setTimeout(() => emote(ev.b, 'cake'), 250);
+        return;
+      }
       // a new look: a sparkle round the farmer (the look itself arrives with the players topic: dressLook)
       if (ev && ev.e === 'avatarChanged') {
         const a = av.get(ev.pid);

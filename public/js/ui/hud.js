@@ -871,7 +871,7 @@ export function statsLine(state, pid, now) {
 
 // verb -> catalog key ('dock.verb.*') of the hover card's "what a click does" line (release 1.0 S7, ux-first#16)
 const VERB_LINE = Object.freeze({ harvest: 'harvest', water: 'water', tend: 'tend', feed: 'tend', collect: 'collect', collectTray: 'collect',
-  pet: 'pet', pick: 'pick', chop: 'chop', fell: 'chop', sit: 'sit', stand: 'stand', fish: 'fish', ride: 'ride', openCrate: 'open',
+  pet: 'pet', pick: 'pick', chop: 'chop', fell: 'chop', sit: 'sit', stand: 'stand', cake: 'cake', fish: 'fish', ride: 'ride', openCrate: 'open',
   uproot: 'uproot', fertilize: 'spread', compost: 'spread', bottle: 'bottle', nurse: 'nurse', nursePick: 'nurse', openGift: 'open' });
 
 // verb -> the target's state that makes it happen now (a tool's verb that does not check it itself)
@@ -1007,7 +1007,7 @@ export function worldTip(state, pick, now, me = null, { riding = null, seeding =
     }
   }
   // benches: who sits and what a click does, for THIS viewer (CL-01); it replaces the decor text
-  const seat = me ? seatText(state, pick.id, me) : null;
+  const seat = me ? seatText(state, pick.id, me, now) : null;
   if (seat) tip.lines.push(seat);
   // a horse: how to ride it (the Hand or V), or why not now
   const ride = me ? rideText(state, pick.id, me, { now, riding: riding !== null && riding === pick.id }) : null;

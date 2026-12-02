@@ -101,6 +101,7 @@ export const GOALS_EVENTS = Object.freeze({
   seated: 'pid, id',
   stood: 'pid, id',
   highFiveWait: 'by                               (first press of a high-five; the partner has 1.5 s)',
+  cakeShared: 'id, item, a, b, hearts, by          (a Sweetheart Cake eaten together on bench id: a shared, b sat beside)',
   tutorialStep: 'pid, track, step, done, skipped?',
   seen: 'pid, kind, id',
   titled: 'pid, title',
