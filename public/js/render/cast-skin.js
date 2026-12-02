@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MEADOW_CAST } from '../../../shared/content/cast.js';
 import { assetUrl, fetchAsset } from '../net/asset-base.js';
 import { castMotion } from './cast-motion.js';
@@ -34,6 +35,14 @@ function styleCast(scene) {
   });
 }
 
+// The storybook cast ships in two cuts (tools/build-cast.mjs): <body>.glb, the full ~47k-triangle character, and
+// <body>-lite.glb, ~9k triangles, the same at play zoom. Phones and the Low tier load the lite cut; a character
+// already loaded keeps its cut until it is loaded again. Both are meshopt-compressed.
+let detail = 'full';
+/** The cut a tier and device kind ('phone' | 'tablet' | 'desktop') draw. Pure. */
+export const castDetailFor = (tier, kind) => (kind === 'phone' || tier === 'low' ? 'lite' : 'full');
+export function setCastDetail(value) { detail = value === 'lite' ? 'lite' : 'full'; }
+
 const templates = new Map();
 const sections = [
   ['upperarm_l', 'lowerarm_l'], ['lowerarm_l', 'hand_l'],
@@ -44,16 +53,17 @@ const sections = [
 
 export async function loadCastSkin(body, driver) {
   if (!Object.hasOwn(MEADOW_CAST, body)) return null;
-  if (!templates.has(body)) {
-    const pending = fetchAsset(assetUrl(`/assets/cast/${body}.glb`)).then(async (response) => {
+  const file = detail === 'lite' ? `${body}-lite` : body;
+  if (!templates.has(file)) {
+    const pending = fetchAsset(assetUrl(`/assets/cast/${file}.glb`)).then(async (response) => {
       if (!response.ok) throw new Error(`Character asset returned HTTP ${response.status}`);
-      const gltf = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await response.arrayBuffer(), '');
       styleCast(gltf.scene);
       return gltf;
-    }).catch((error) => { templates.delete(body); throw error; });
-    templates.set(body, pending);
+    }).catch((error) => { templates.delete(file); throw error; });
+    templates.set(file, pending);
   }
-  const object = clone((await templates.get(body)).scene);
+  const object = clone((await templates.get(file)).scene);
   const root = new THREE.Group();
   root.add(object);
   const bounds = new THREE.Box3().setFromObject(object);
