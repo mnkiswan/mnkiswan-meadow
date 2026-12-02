@@ -36,6 +36,7 @@ const DEFS = [
   ['partner', 'game.key.partner', ['KeyF']],
   ['ping', 'game.key.ping', ['KeyG']],
   ['emotes', 'game.key.emotes', ['KeyT']],
+  ['romance', 'game.key.romance', ['KeyL']],
   ['photo', 'game.key.photo', ['KeyP']],
   ['ride', 'game.key.ride', ['KeyV']],
   ['undo', 'game.key.undo', ['Ctrl+KeyZ']],

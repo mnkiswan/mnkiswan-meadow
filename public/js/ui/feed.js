@@ -309,7 +309,7 @@ export function feedText(row, state, me, { notes = true } = {}) {
         actor: t('feed.hf.pair', { a: who(row.a), b: who(row.b) }) };
     }
     case 'moment': {
-      const kind = ['hug', 'kiss', 'slow_dance'].includes(row.m) ? row.m : 'hug';
+      const kind = ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'cuddle', 'goodnight', 'date'].includes(row.m) ? row.m : 'hug';
       return { ...line(`feed.moment.${kind}`, {}, { icon: null }), actor: t('feed.hf.pair', { a: who(row.a), b: who(row.b) }) };
     }
     case 'stars': return { ...line('feed.stars', {}, { icon: null }), actor: t('feed.hf.pair', { a: who(row.a), b: who(row.b) }) };

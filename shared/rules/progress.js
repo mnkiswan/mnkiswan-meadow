@@ -103,7 +103,9 @@ export const GOALS_EVENTS = Object.freeze({
   highFiveWait: 'by                               (first press of a high-five; the partner has 1.5 s)',
   cakeShared: 'id, item, a, b, hearts, by          (a Sweetheart Cake eaten together on bench id: a shared, b sat beside)',
   stargazed: 'id, a, b, hearts, by                  (the two looked up at the stars from bench id)',
-  moment: 'kind, a, b, hearts, by                   (a hug / kiss / slow dance together; hearts 0 after the first of the day)',
+  moment: 'kind, a, b, hearts, by, id?             (a hug / kiss / smooch / slow dance / hold_hands / massage / cuddle '
+    + 'together; hearts 0 after the first of the day)',
+  homeMoment: 'kind, id, a, b, hearts, dish, until, by  (goodnight / a candlelit date at the farmhouse id: fade to black)',
   momentWait: 'kind, by                             (the first of the two chose a sweet moment; the partner has COOP.moments.windowMs)',
   tutorialStep: 'pid, track, step, done, skipped?',
   seen: 'pid, kind, id',

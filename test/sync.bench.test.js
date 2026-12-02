@@ -46,8 +46,9 @@ test('bench seats are per viewer: A sits, B\'s Hand sits next to her (not "stand
   const at = Math.max(h.state.farm.coop.bench.p1.at, h.state.farm.coop.bench.p2.at) + COOP.goldenHour.seatMs;
   assert.ok(dueSystemActions(h.state, at).some((a) => a.type === '_golden'), '_golden is due');
   // and each farmer's Hand now stands only themselves up
-  assert.deepEqual(verbsFor('hand', describe(A.state, id, A.now(), 'p1')), ['stand']);
-  assert.deepEqual(verbsFor('hand', describe(B.state, id, B.now(), 'p2')), ['stand']);
+  // seated together, the bench offers to cuddle up first (2026-12-03), then standing up
+  assert.deepEqual(verbsFor('hand', describe(A.state, id, A.now(), 'p1')), ['cuddle', 'stand']);
+  assert.deepEqual(verbsFor('hand', describe(B.state, id, B.now(), 'p2')), ['cuddle', 'stand']);
 });
 
 test('seatText: the tooltip line names who is waiting, per viewer', () => {

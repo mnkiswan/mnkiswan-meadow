@@ -84,6 +84,12 @@ export function createSocial(S) {
   const notesBtn = h('button.social-btn', {
     type: 'button', on: { click: () => (ui.panels.has('notes') ? ui.panels.toggle('notes') : ui.toast(t('social.notesSoon'), { kind: 'info' })) },
   }, svgIcon('note', 32));
+  // 2026-12-03: the Romance menu (ui/romance.js), every couple moment in one list (L)
+  const romanceBtn = h('button.social-btn.romance-btn', { type: 'button', 'aria-haspopup': 'menu', on: { click: () => romanceMenu(romanceBtn) } },
+    h('span.gift-ico', { 'aria-hidden': 'true' }, '💞'), h('span.key', { 'aria-hidden': 'true' }, 'L'));
+  function romanceMenu(anchor, at = null) {
+    import('./romance.js').then((m) => m.openRomance({ controller, anchor, at }));
+  }
   const chatBtn = h('button.social-btn', { type: 'button', 'aria-expanded': 'false', on: { click: () => toggleChat() } }, svgIcon('chat', 30));
   // M21 (features#F1): "Leave a surprise" for the partner: features' gift sheet (ui/panels/gift.js openGiftSheet)
   const giftBtn = h('button.social-btn.gift-btn', { type: 'button', dataset: { gift: 'open' }, on: { click: () => openGift() } },
@@ -127,6 +133,7 @@ export function createSocial(S) {
     };
     set(pingBtn, t('social.ping.label'), t('social.ping.tip'), t('social.ping.caption'));
     set(emoteBtn, t('social.emotes.label'), t('social.emotes.label'), t('social.emotes.caption'));
+    set(romanceBtn, t('social.romance.title'), t('social.romance.tip'), t('social.romance.caption'));
     set(notesBtn, t('social.notes.label'), t('social.notes.tip'), t('social.notes.label'));
     for (const [kind, button] of moments) {
       const label = t(`social.companion.${kind}`);
@@ -154,7 +161,7 @@ export function createSocial(S) {
   // button, shown only while a partner is claimed (a solo farmer had four partner buttons from L1). On a phone the Farm
   // book's Together page shows the same buttons (ui/layout.js borrows #social; css/mobile.css lays them out as tiles)
   // a group of buttons (ping is a toggle, emotes opens its wheel), not a menu of menuitems (axe, P9 audit)
-  const together = h('div.together-menu.paper', { role: 'group', id: 'together-menu', hidden: true }, pingBtn, emoteBtn, chatBtn, notesBtn, giftBtn);
+  const together = h('div.together-menu.paper', { role: 'group', id: 'together-menu', hidden: true }, pingBtn, emoteBtn, romanceBtn, chatBtn, notesBtn, giftBtn);
   const togetherBtn = h('button.social-btn.together-btn#together-btn', { type: 'button', 'aria-expanded': 'false',
     'aria-controls': 'together-menu', on: { click: () => (together.hidden ? openTogether() : closeTogether()) } }, svgIcon('heart', 30));
   function openTogether() {
@@ -207,7 +214,7 @@ export function createSocial(S) {
     for (const [, button] of moments) button.hidden = !offline;
     if (offline && moments[0][1].parentNode !== together) together.prepend(...moments.map(([, button]) => button));
     if (!offline) for (const [, button] of moments) button.remove();
-    for (const button of [pingBtn, emoteBtn, chatBtn]) button.hidden = !has;
+    for (const button of [pingBtn, emoteBtn, romanceBtn, chatBtn]) button.hidden = !has;
     giftBtn.hidden = !has || !ACTIONS.leaveGift && !ACTIONS.gift && !ACTIONS.keepsake;
     if (box.hidden) closeTogether();
     refreshNotes();
@@ -460,6 +467,8 @@ export function createSocial(S) {
       else arm(true);
     } else if (c.cmd === 'emotes') {
       toggleWheel(null, mouse);
+    } else if (c.cmd === 'romance') {
+      if (partnerPid()) romanceMenu(null, mouse);
     } else if (c.cmd === 'seedTray') {
       S.toolbar?.openSeeds(true);
     }

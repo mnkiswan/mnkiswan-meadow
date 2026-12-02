@@ -36,6 +36,7 @@ export default {
   'dock.verb.sit': 'Click to sit down',
   'dock.verb.stand': 'Click to stand up',
   'dock.verb.cake': 'Click to share a Sweetheart Cake together',
+  'dock.verb.cuddle': 'Click to cuddle up together',
   'dock.verb.stars': 'Click to look up at the stars together',
   'dock.verb.fish': 'Click to sit and fish',
   'dock.verb.ride': 'Click to ride',

@@ -1596,3 +1596,28 @@ body.motion-reduced #boot.lifting { transition-duration: 1ms; }
 .hs-arrow.hs-right { right: 3px; }
 .hs-arrow:hover { color: var(--sun-ink); transform: scale(1.1); }
 .hs-arrow:active { transform: scale(.94); }
+
+/* The Romance menu (2026-12-03, ui/romance.js): every couple moment in one list, opened from Together or with L */
+.romance-menu { position: fixed; z-index: 60; width: 272px; max-height: min(78vh, 560px); overflow-y: auto; padding: 10px; border-radius: 18px;
+  pointer-events: auto; background: var(--paper-50); box-shadow: inset 0 0 0 3px var(--paper-edge), 0 0 0 4px var(--wood-700), var(--drop);
+  animation: wheel-in var(--t-beat) var(--ease-back); }
+.romance-menu h3 { margin: 2px 6px 8px; font: 800 1rem/1.2 var(--font-ui); color: #B02A4A; }
+.romance-menu .group { margin: 8px 6px 4px; font: 700 .75rem/1.2 var(--font-ui); color: var(--ink-500, #7A5A3A); text-transform: uppercase; letter-spacing: .04em; }
+.romance-menu button { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 2px 0;
+  padding: 6px 10px; border: 0; border-radius: 12px; text-align: left; background: transparent; color: var(--ink-700); cursor: pointer;
+  font: 700 .9375rem/1.2 var(--font-ui); }
+.romance-menu button:hover, .romance-menu button:focus-visible { background: #FFE6EC; outline: none; }
+.romance-menu button .ico { font-size: 1.5rem; line-height: 1; text-align: center; }
+.romance-menu button small { display: block; font-weight: 600; font-size: .75rem; color: var(--ink-500, #7A5A3A); }
+
+/* Fade to black (2026-12-03): goodnight together and a candlelit date, on both farmers' screens */
+.romance-fade { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; background: #0B0710;
+  opacity: 0; transition: opacity 1.2s ease; }
+.romance-fade.on { opacity: 1; }
+.romance-fade .scene { text-align: center; color: #FFE6EC; font: 800 1.5rem/1.4 var(--font-ui); text-shadow: 0 2px 12px rgba(255, 90, 122, .45); }
+.romance-fade .scene .big { display: block; font-size: 3.5rem; margin-bottom: 10px; animation: romance-glow 2.4s ease-in-out infinite alternate; }
+.romance-fade .scene small { display: block; margin-top: 8px; font-size: 1rem; font-weight: 600; color: #FFC9D6; }
+@keyframes romance-glow { from { transform: scale(1); filter: drop-shadow(0 0 6px #FF9FB0); } to { transform: scale(1.08); filter: drop-shadow(0 0 18px #FF5A7A); } }
+@media (prefers-reduced-motion: reduce) { body:not(.motion-set) .romance-fade { transition: none; } body:not(.motion-set) .romance-fade .scene .big { animation: none; } }
+body.motion-reduced .romance-fade { transition: none; }
+body.motion-reduced .romance-fade .scene .big { animation: none; }
