@@ -218,6 +218,10 @@ export function validateGoalsFarm(f, bad) {
       bad('farm.coop: times');
     }
     if (!(co.hf === null || (isObj(co.hf) && isPid(co.hf.by) && isCount(co.hf.at)))) bad('farm.coop.hf');
+    // owner request 2026-12-02: a sweet moment waiting for the partner's answer (optional: absent in older saves)
+    const mo = co.moment;
+    if (!(mo === undefined || mo === null || (isObj(mo) && isPid(mo.by) && isCount(mo.at)
+      && COOP.moments.kinds.includes(mo.k)))) bad('farm.coop.moment');
     const cb = co.combo;
     if (!(cb === null || (isObj(cb) && isInt(cb.d) && isCount(cb.n) && isCount(cb.at)))) bad('farm.coop.combo');
     const nm = co.named;

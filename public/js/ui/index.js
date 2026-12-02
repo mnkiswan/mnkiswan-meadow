@@ -1151,6 +1151,12 @@ function onFx(ev, by) {
       if (line) mods.toasts.toast(line, { kind: 'love', ms: 2200 });
       return;
     }
+    case 'momentWait':
+      // the partner chose a hug / kiss / slow dance: say who and how to answer (the same choice on the emote wheel)
+      if (other && ['hug', 'kiss', 'slow_dance'].includes(ev.kind)) {
+        mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), { kind: 'love', ms: 4000 });
+      }
+      return;
     case 'highFiveWait':
       // a phone has no T key: the hint in brackets goes for a finger (QA r1 S-16)
       if (other) mods.toasts.toast(touchText(t('shell.highFiveWait', { name: other.name }), touchPlayer(S.controller)), { kind: 'love', ms: 3000 });
@@ -1169,7 +1175,7 @@ export function heartsLine(state, me, ev) {
   const partner = Object.keys(state?.players ?? {}).find((p) => p !== me);
   if (!partner) return null;
   const them = state.players[partner]?.name ?? t('common.partner');
-  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake', 'cake'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them }) : '';
+  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake', 'cake', 'stargaze', 'hug', 'kiss', 'slow_dance'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them }) : '';
   return `+${ev.n} ♥${why ? `  ${why}` : ''}`;
 }
 

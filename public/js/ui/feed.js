@@ -308,6 +308,11 @@ export function feedText(row, state, me, { notes = true } = {}) {
       return { ...line(mine ? 'feed.cake.you' : 'feed.cake', {}, { icon: row.item || 'sweetheart_cake' }),
         actor: t('feed.hf.pair', { a: who(row.a), b: who(row.b) }) };
     }
+    case 'moment': {
+      const kind = ['hug', 'kiss', 'slow_dance'].includes(row.m) ? row.m : 'hug';
+      return { ...line(`feed.moment.${kind}`, {}, { icon: null }), actor: t('feed.hf.pair', { a: who(row.a), b: who(row.b) }) };
+    }
+    case 'stars': return { ...line('feed.stars', {}, { icon: null }), actor: t('feed.hf.pair', { a: who(row.a), b: who(row.b) }) };
     case 'gift': return out('feed.gift', {}, { icon: null });
     case 'chest': return out(row.what === 'meter' ? 'feed.chest.meter' : row.what === 'almanac' ? 'feed.chest.almanac' : 'feed.chest', {}, { icon: null });
     case 'name': return out(row.what === 'farm' ? 'feed.name.farm' : row.was !== undefined ? 'feed.name.renamed' : 'feed.name.animal',

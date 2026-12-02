@@ -95,6 +95,10 @@ const EMOTE_SVG = {
   wow: '<circle cx="24" cy="24" r="19" fill="#FFD84A" stroke="#B8860B" stroke-width="2"/><circle cx="17" cy="19" r="3" fill="#5A3A1A"/><circle cx="31" cy="19" r="3" fill="#5A3A1A"/><ellipse cx="24" cy="32" rx="5" ry="6" fill="#8A2A1A"/>',
   sleepy: '<text x="8" y="34" font-size="22" font-weight="800" fill="#4AA8E8" font-family="sans-serif">z</text><text x="20" y="26" font-size="16" font-weight="800" fill="#4AA8E8" font-family="sans-serif">z</text><text x="30" y="18" font-size="12" font-weight="800" fill="#4AA8E8" font-family="sans-serif">z</text>',
   star: '<path d="M24 4l6 13 14 1-11 9 4 14-13-8-13 8 4-14-11-9 14-1z" fill="#FFC83D" stroke="#B8860B" stroke-width="2" stroke-linejoin="round"/>',
+  // the sweet moments (owner request 2026-12-02; never menu emotes of the bubble list, so not in EMOTES): two hearts
+  // leaning into each other (a hug) and a kiss mark with a little heart (a kiss on the cheek)
+  hug: '<path d="M18 40C6 31 3 25 3 19c0-5 4-8 8-8 3 0 6 2 7 5 1-3 4-5 7-5 4 0 8 3 8 8 0 6-3 12-15 21z" fill="#FF9FB0" stroke="#B02A4A" stroke-width="2"/><path d="M30 42c-10-7-13-13-13-18 0-4 3-7 7-7 3 0 5 2 6 4 1-2 3-4 6-4 4 0 7 3 7 7 0 5-3 11-13 18z" fill="#FF5A7A" stroke="#B02A4A" stroke-width="2"/>',
+  kiss: '<path d="M8 27c4-6 9-8 13-6 2-2 4-2 6 0 4-2 9 0 13 6-5 5-10 8-16 8S13 32 8 27z" fill="#FF5A7A" stroke="#B02A4A" stroke-width="2" stroke-linejoin="round"/><path d="M8 27c6 2 11 3 16 3s10-1 16-3" fill="none" stroke="#B02A4A" stroke-width="1.5"/><path d="M38 14c-3-2-5-4-3-6 1-1 3 0 3 1 0-1 2-2 3-1 2 2 0 4-3 6z" fill="#FF5A7A"/>',
   // a slice of Sweetheart Cake (the bench's shared cake, `cakeShared`): never a menu emote, so not in EMOTES
   cake: '<path d="M6 30L38 18l4 10v12H6z" fill="#FFF1E0" stroke="#7A4B2C" stroke-width="2" stroke-linejoin="round"/><path d="M6 30L38 18l4 10" fill="none" stroke="#FF9FB0" stroke-width="4" stroke-linejoin="round"/><path d="M6 36h36" stroke="#FF5A7A" stroke-width="3"/><path d="M30 14c-4-3-6-6-3-8 2-1 3 1 3 2 0-1 1-3 3-2 3 2 1 5-3 8z" fill="#FF5A7A" stroke="#B02A4A" stroke-width="1.5"/>',
   cheer: '<path d="M8 40L20 12l16 16z" fill="#FFC83D" stroke="#B8860B" stroke-width="2" stroke-linejoin="round"/><circle cx="34" cy="10" r="3" fill="#FF5A7A"/><circle cx="41" cy="20" r="2.5" fill="#2BB3A3"/><circle cx="28" cy="5" r="2" fill="#4AA8E8"/><path d="M38 30l5 2M30 4l1-3" stroke="#FF7A6B" stroke-width="2.5" stroke-linecap="round"/>',
@@ -784,6 +788,24 @@ export function createAvatarsView(layers, overlay, toScreen) {
       if (fx) {
         const mx = ((a.pose.x + other.pose.x) / 2) * TILE_M; const mz = ((a.pose.z + other.pose.z) / 2) * TILE_M;
         setTimeout(() => fx.play({ e: 'highFive' }, new THREE.Vector3(mx, 0, mz)), 300);
+      }
+    }
+  }
+
+  /** A sweet moment (owner request 2026-12-02): face each other, a bubble each, hearts rising between the two. */
+  function together(pa, pb, kind) {
+    const a = av.get(pa);
+    const b = pb ? av.get(pb) : null;
+    if (!a) return;
+    const bubble = kind === 'slow_dance' ? 'dance' : kind === 'kiss' ? 'kiss' : 'hug';
+    emote(pa, bubble);
+    if (b) setTimeout(() => emote(pb, kind === 'kiss' ? 'heart' : bubble), 250);
+    if (b && a.pose && b.pose) {
+      a.faceTo = Math.atan2(b.pose.x - a.pose.x, b.pose.z - a.pose.z);
+      b.faceTo = Math.atan2(a.pose.x - b.pose.x, a.pose.z - b.pose.z);
+      if (fx) {
+        const mx = ((a.pose.x + b.pose.x) / 2) * TILE_M; const mz = ((a.pose.z + b.pose.z) / 2) * TILE_M;
+        setTimeout(() => fx.play({ e: 'momentHearts', kind }, new THREE.Vector3(mx, 0, mz)), 250);
       }
     }
   }
@@ -1883,6 +1905,14 @@ export function createAvatarsView(layers, overlay, toScreen) {
     act,
     onEvent(ev, meta = {}) {
       if (ev && PET_EVENTS.has(ev.e)) { petEvent(ev); return; }
+      // a sweet moment (hug / kiss / slow dance): the two turn to each other, a bubble each, hearts between them
+      if (ev && ev.e === 'moment') { together(ev.a, ev.b, ev.kind); return; }
+      // stargazing from the bench: a star bubble each (the stars themselves are the fx recipe at the bench)
+      if (ev && ev.e === 'stargazed') {
+        emote(ev.a, 'star');
+        if (ev.b) setTimeout(() => emote(ev.b, 'star'), 300);
+        return;
+      }
       // a Sweetheart Cake shared on the bench: each of the two gets a slice (a cake bubble), the second a beat later
       if (ev && ev.e === 'cakeShared') {
         emote(ev.a, 'cake');

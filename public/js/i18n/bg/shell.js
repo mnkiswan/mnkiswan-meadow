@@ -70,6 +70,13 @@ export default {
   'shell.hearts.keepsake': 'Спомен от {name}',
   'shell.hearts.cake': 'Торта за влюбени с {name}',
   'shell.highFiveWait': '{name} вдига ръка за „дай пет“ ✋ (T)',
+  'shell.moment.wait.hug': '{name} разтваря ръце за прегръдка 🤗 (T)',
+  'shell.moment.wait.kiss': '{name} се навежда за целувка по бузата 😘 (T)',
+  'shell.moment.wait.slow_dance': '{name} те кани на бавен танц 💞 (T)',
+  'shell.hearts.stargaze': 'Звезди с {name}',
+  'shell.hearts.hug': 'Прегръдка с {name}',
+  'shell.hearts.kiss': 'Целувка от {name}',
+  'shell.hearts.slow_dance': 'Бавен танц с {name}',
 
   'shell.html.canvas': 'Фермата. Натисни леха, за да засадиш или прибереш; Q и E въртят изгледа.',
   'shell.html.farm': 'Ферма',

@@ -74,6 +74,13 @@ export default {
   'shell.hearts.keepsake': 'Pamiątka od: {name}',
   'shell.hearts.cake': 'Tort dla zakochanych z: {name}',
   'shell.highFiveWait': '{name} unosi dłoń do piątki ✋ (T)',
+  'shell.moment.wait.hug': '{name} otwiera ramiona do przytulenia 🤗 (T)',
+  'shell.moment.wait.kiss': '{name} nachyla się po buziaka w policzek 😘 (T)',
+  'shell.moment.wait.slow_dance': '{name} prosi cię do wolnego tańca 💞 (T)',
+  'shell.hearts.stargaze': 'Gwiazdy z: {name}',
+  'shell.hearts.hug': 'Przytulas z: {name}',
+  'shell.hearts.kiss': 'Buziak od: {name}',
+  'shell.hearts.slow_dance': 'Wolny taniec z: {name}',
 
   'shell.html.canvas': 'Farma. Kliknij grządkę, aby posadzić lub zebrać; Q i E obracają widok.',
   'shell.html.farm': 'Farma',

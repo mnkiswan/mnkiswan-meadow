@@ -1030,6 +1030,23 @@ export function createFx(layer, overlay, toScreenM, { iconRetryMs = 5000 } = {})
     f.burst('heart', up(pos, 1.3), { n: 10, colors: ['#FF5A7A', '#FF9FB0', '#FFFFFF'], speed: 1.0, up: 2.2, size: 0.42, grav: -0.06, life: 1.8, delay: 0.2 });
     f.burst('sparkle', up(pos, 1.0), { n: 14, colors: ['#FFE27A', '#FFFFFF', '#FF9FB0'], speed: 1.4, up: 1.8, size: 0.3, life: 1.0 });
   });
+  // the sweet moments (owner request 2026-12-02): hearts rise between the two (avatars-view gives the midpoint); a slow
+  // dance adds a soft ring at their feet. `moment` / `momentWait` themselves have no place of their own
+  R.set('momentHearts', (f, ev, pos) => {
+    if (!pos) return;
+    f.burst('heart', up(pos, 1.5), { n: ev.kind === 'kiss' ? 6 : 10, colors: ['#FF5A7A', '#FF9FB0', '#FFFFFF'], speed: 0.9, up: 2.0, size: 0.4, grav: -0.06, life: 1.8, spin: 0.4 });
+    if (ev.kind === 'slow_dance') f.ring(pos, { color: '#FF9FB0', radius: 2.2, duration: 1.6, opacity: 0.5 });
+  });
+  R.set('moment', () => {});
+  R.set('momentWait', () => {});
+  // stargazing from the bench: a slow shower of twinkles above it and one shooting star
+  R.set('stargazed', (f, ev, pos) => {
+    if (!pos) return;
+    f.burst('glow', up(pos, 6), { n: 24, colors: ['#FFFFFF', '#FFE6A0', '#BFD7FF'], speed: 2.5, up: 0.2, size: 0.25, grav: -0.01, drag: 0.6, life: 3.2, spread: 6 });
+    f.burst('star', up(pos, 7), { n: 1, color: '#FFFFFF', speed: 7, up: -1.5, size: 0.7, grav: 0, life: 1.0, delay: 0.6 });
+    f.burst('heart', up(pos, 1.3), { n: 6, colors: ['#FF5A7A', '#FF9FB0'], speed: 0.6, up: 1.6, size: 0.34, grav: -0.06, life: 1.6, delay: 0.4 });
+    f.float(pos, t('game.fx.stars', { n: ev.hearts ?? 1 }), { color: '#D7E3FF', life: 1800 });
+  });
   R.set('goldenHour', (f, ev, pos) => {
     f.burst('heart', up(pos, 1.2), { n: 12, colors: ['#FF5A7A', '#FFC83D', '#FF9FB0'], speed: 1.2, up: 2.5, size: 0.45, grav: -0.05, life: 2.0 });
     f.burst('glow', up(pos, 1.0), { n: 16, color: '#FFE27A', speed: 1.5, up: 0.5, size: 0.25, grav: -0.02, drag: 0.5, life: 3.0, spread: 3 });

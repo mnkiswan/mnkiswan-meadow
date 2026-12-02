@@ -152,7 +152,7 @@ test('hello caps and claim.reclaim parse strictly; emotes and pings use the shar
     { claim: { slot: 'p1', name: 'K', reclaim: 1 } }, { claim: { slot: 'p1', name: 'K', reclaim: false } }]) {
     assert.equal(parseClientMessage({ t: 'hello', proto: 2, cid: 'abc123', ...bad }), null, JSON.stringify(bad));
   }
-  assert.equal(EMOTES.length, 8, 'the 8 free emotes of GDD §6.2 #2');
+  assert.equal(EMOTES.length, 11, 'the 8 free emotes of GDD §6.2 #2 + hug, kiss, slow dance (owner request 2026-12-02)');
   for (const id of EMOTES) assert.deepEqual(parseClientMessage({ t: 'emote', id }), { t: 'emote', id });
   assert.equal(parseClientMessage({ t: 'emote', id: 'nuke' }), null);
   for (const kind of MARKS) assert.equal(parseClientMessage({ t: 'mark', x: 1, z: 2, kind }).kind, kind);

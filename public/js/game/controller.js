@@ -153,6 +153,7 @@ import { TILE_M } from '../../../shared/content/config.js';
 import { createFishing, pondSpots } from './fishing.js';
 import * as i18n from '../i18n/index.js';
 import { createPairing } from './pairing.js';
+import { setSkyProbe } from './sky-probe.js';
 import { createInterior, interiorOpenNow } from './interior.js';
 import { orbitStep, tiltIntent, canOrbit, quarterSteps, ORBIT } from './camera-input.js';
 
@@ -183,7 +184,7 @@ const REPEAT_PLACE = new Set(['plot', 'decor']);       // kinds that stay in bui
 const ANIMAL_VERBS = new Set(['tend', 'collect', 'pet', 'bottle']);
 /** protocol EMOTES -> the avatars view's emote kinds (render-life avatars-view EMOTES). */
 export const EMOTE_VIEW = Object.freeze({ wave: 'wave', heart: 'heart', laugh: 'laugh', thumbs_up: 'thumbs', come_here: 'come',
-  cheer: 'cheer', high_five: 'star', dance: 'dance' });
+  cheer: 'cheer', high_five: 'star', dance: 'dance', hug: 'hug', kiss: 'kiss', slow_dance: 'heart' });
 
 const session = {
   get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } },
@@ -284,6 +285,7 @@ export function createController({
       try { fn(payload); } catch (err) { console.error(`controller listener '${name}' failed`, err); }
     }
   };
+  if (view && typeof view.skyNight === 'function') setSkyProbe(() => view.skyNight());
   const savedCrop = session.get('hh.crop');
   // wave 4 (wish 2): what the Compost Scoop spreads, Compost or Fertilizer (the ui's strip over the toolbar picks it)
   // seeding (release 1.0 M2): the Hand holds the crop the seed picker gave it and plants it on empty plots
@@ -884,7 +886,7 @@ export function createController({
   /** Working anywhere else stands me up from a Golden Hour bench (the avatar walks off to work). */
   function leaveSeat(verb) {
     if (verb !== 'fish') leaveDock(verb);
-    if (verb === 'sit' || verb === 'stand' || verb === 'cake') return;   // the cake is eaten sitting down
+    if (verb === 'sit' || verb === 'stand' || verb === 'cake' || verb === 'stargaze') return;   // the cake is eaten sitting down
     const bench = store.state?.farm.coop?.bench;
     if (!bench || !bench[me()]) return;
     const r = resolve(store, 'stand', null, {});
@@ -1778,6 +1780,10 @@ export function createController({
     if (id === 'high_five') {
       const r = resolve(store, 'highFive', null, {});
       if (r && r.type && r.code === undefined) perform(r, null, performance.now());
+    }
+    // a sweet moment (hug, kiss, slow dance): the partner choosing the same one within 4 s, side by side, makes it happen
+    if (COOP.moments.kinds.includes(id) && ACTIONS.moment && store.ready && canRun(store, 'moment', { kind: id }) === null) {
+      store.act('moment', { kind: id });
     }
     return true;
   }
