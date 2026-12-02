@@ -1782,10 +1782,29 @@ export function createController({
       if (r && r.type && r.code === undefined) perform(r, null, performance.now());
     }
     // a sweet moment (hug, kiss, slow dance): the partner choosing the same one within 4 s, side by side, makes it happen
-    if (COOP.moments.kinds.includes(id) && ACTIONS.moment && store.ready && canRun(store, 'moment', { kind: id }) === null) {
-      store.act('moment', { kind: id });
-    }
+    if (COOP.moments.kinds.includes(id) && ACTIONS.moment && store.ready) momentPress(id);
     return true;
+  }
+
+  /**
+   * A sweet moment (hug / kiss / slow dance; 2026-12-03 "not able to kiss"): press it, and say what happens next. It
+   * takes BOTH farmers choosing the same one within COOP.moments.windowMs, standing within `radius` tiles: alone,
+   * away or far apart, the farmer is told why instead of seeing nothing. Answering the partner's waiting invite
+   * completes it at once.
+   */
+  function momentPress(kind) {
+    const pid = partnerPid();
+    const name = pid ? store.state.players[pid]?.name ?? i18n.t('common.partner') : null;
+    if (!pid) { toast(i18n.t('game.moment.alone'), { kind: 'love' }); return; }
+    if (canRun(store, 'moment', { kind }) !== null) return;
+    const pose = view.partner?.pose?.(pid);
+    const j = store.state.farm.coop?.moment;
+    const answering = Boolean(j && j.by === pid && j.k === kind && store.now() - j.at <= COOP.moments.windowMs);
+    store.act('moment', { kind });
+    if (!pose) { toast(i18n.t('game.moment.away', { name }), { kind: 'love', ms: 4000 }); return; }
+    const far = Math.hypot(pose.x - avatar.pose.x, pose.z - avatar.pose.z) > COOP.moments.radius;
+    if (far) toast(i18n.t(`game.moment.far.${kind}`, { name }), { kind: 'love', ms: 5000 });
+    else if (!answering) toast(i18n.t(`game.moment.wait.${kind}`, { name }), { kind: 'love', ms: 4000 });
   }
 
   function focusMe() { if (!interior.inside) view.focus(avatar.pose.x, avatar.pose.z); }

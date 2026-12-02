@@ -44,7 +44,8 @@ export const COOP = {
   /** Sweet moments (owner request 2026-12-02): a hug, a kiss on the cheek or a slow dance, from the emote wheel. Both
    * farmers choose the same one within `windowMs` with their avatars within `radius` tiles: the two do it together,
    * +`hearts` Heart each for the first of each kind a farm day (the moment itself has no limit). */
-  moments: { kinds: ['hug', 'kiss', 'slow_dance'], windowMs: sec(4), radius: 2, hearts: 1, perDay: 1, m: 'M1a' },
+  // 2026-12-03 (owner: "not able to kiss"): 10 s to answer and 3 tiles apart, so the partner has time to read the invite
+  moments: { kinds: ['hug', 'kiss', 'slow_dance'], windowMs: sec(10), radius: 3, hearts: 1, perDay: 1, m: 'M1a' },
   /** Stargazing on the bench (owner request 2026-12-02): both seated on one bench, either looks up: +`hearts` Heart each,
    * once a farm day per farmer. The rules never read the sky (each farmer's sky is a personal setting); the client
    * offers it when its own sky is at dusk or night. */

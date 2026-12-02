@@ -1153,8 +1153,12 @@ function onFx(ev, by) {
     }
     case 'momentWait':
       // the partner chose a hug / kiss / slow dance: say who and how to answer (the same choice on the emote wheel)
+      // 2026-12-03: one press on the toast answers it (no hunting for the same emote on the wheel within 10 s)
       if (other && ['hug', 'kiss', 'slow_dance'].includes(ev.kind)) {
-        mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), { kind: 'love', ms: 4000 });
+        mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), {
+          kind: 'love', ms: 9000,
+          action: { label: t(`shell.moment.answer.${ev.kind}`), fn: () => S.controller.emote?.(ev.kind) },
+        });
       }
       return;
     case 'highFiveWait':

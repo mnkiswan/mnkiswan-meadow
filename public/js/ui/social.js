@@ -438,7 +438,11 @@ export function createSocial(S) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWheel(); emoteBtn.focus(); }
       else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-      else if (/^[1-9]$/.test(e.key) && items[Number(e.key) - 1]) { e.preventDefault(); items[Number(e.key) - 1].click(); }
+      // 1-9, then 0 for the tenth (Kiss) and - for the eleventh (Slow dance)
+      else if (/^[0-9-]$/.test(e.key)) {
+        const i = e.key === '0' ? 9 : e.key === '-' ? 10 : Number(e.key) - 1;
+        if (items[i]) { e.preventDefault(); items[i].click(); }
+      }
     });
     document.body.append(wheel);
     emoteBtn.setAttribute('aria-expanded', 'true');

@@ -104,7 +104,7 @@ export const GOALS_EVENTS = Object.freeze({
   cakeShared: 'id, item, a, b, hearts, by          (a Sweetheart Cake eaten together on bench id: a shared, b sat beside)',
   stargazed: 'id, a, b, hearts, by                  (the two looked up at the stars from bench id)',
   moment: 'kind, a, b, hearts, by                   (a hug / kiss / slow dance together; hearts 0 after the first of the day)',
-  momentWait: 'kind, by                             (the first of the two chose a sweet moment; the partner has 4 s)',
+  momentWait: 'kind, by                             (the first of the two chose a sweet moment; the partner has COOP.moments.windowMs)',
   tutorialStep: 'pid, track, step, done, skipped?',
   seen: 'pid, kind, id',
   titled: 'pid, title',

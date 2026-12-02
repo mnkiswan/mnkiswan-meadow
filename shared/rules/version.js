@@ -3,7 +3,7 @@
 // with old rules, and every journal line records the hash it was accepted under (server/engine.js), so a crash
 // followed by a rules change cannot replay old lines with new rules silently. No imports: content/index.js
 // imports this file, and the rules import content.
-export const RULES_VERSION = 16;                  // 5: wave-2 QA rules-content fixes (RC-01 ... RC-20)
+export const RULES_VERSION = 17;                  // 5: wave-2 QA rules-content fixes (RC-01 ... RC-20)
                                                  // 6: owner rule 2026-10-04: a level-up finishes everything growing
                                                  // 7: wave 3 (M2): the M2 economy and goals rules
                                                  // 8: owner rule 2026-10-04: the landmarks move (Barn, farmhouse ...)
@@ -31,3 +31,4 @@ export const RULES_VERSION = 16;                  // 5: wave-2 QA rules-content 
                                                  // 16: owner request 2026-12-02: `shareCake` (a Sweetheart Cake
                                                  //    shared on a bench by the two farmers seated there),
                                                  //    `stargaze` on a bench and `moment` (hug, kiss, slow dance)
+                                                 // 17: a sweet moment's answer window 4 s -> 10 s, radius 2 -> 3 tiles
