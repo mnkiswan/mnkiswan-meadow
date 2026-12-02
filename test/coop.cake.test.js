@@ -58,11 +58,11 @@ test('shareCake: refused alone on the bench, without a cake, or for someone not 
 
 test('the bench offers the cake first to a seated farmer, then standing up as before', () => {
   const { s, bench } = seatedPair();
-  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['stand'], 'no cake in the Barn');
+  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['cuddle', 'stand'], 'no cake in the Barn');
   give(s, CAKE, 1);
-  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['cake', 'stand']);
+  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['cake', 'cuddle', 'stand']);
   actOk(s, 'shareCake', { id: bench }, { pid: 'p1', now: T0 + 2000 });
-  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 3000, 'p1')), ['stand'], 'eaten today');
+  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 3000, 'p1')), ['cuddle', 'stand'], 'eaten today');
 });
 
 // ---- more sweet things to do together (owner request 2026-12-02): hug, kiss, slow dance; stargazing on the bench ----
@@ -107,20 +107,83 @@ test('moment: a different choice, too late or too far apart only waits; a kind o
   assert.equal(evs(r, 'moment').length, 0, 'too late');
   r = actOk(s, 'moment', { kind: 'kiss' }, { pid: 'p2', now: T0 + 6000, ext: near('p1', 50) });
   assert.equal(evs(r, 'moment').length, 0, 'too far apart');
-  assert.equal(act(s, 'moment', { kind: 'smooch' }, { pid: 'p1', now: T0 + 7000 }).code, ERR.BAD_ARGS);
+  assert.equal(act(s, 'moment', { kind: 'wink' }, { pid: 'p1', now: T0 + 7000 }).code, ERR.BAD_ARGS);
   valid(s);
 });
 
 test('stargaze: both on the bench, once a farm day each; the bench offers it only under a dark sky', () => {
   const { s, bench } = seatedPair();
   setSkyProbe(() => 0);
-  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['stand'], 'daylight: not offered');
+  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['cuddle', 'stand'], 'daylight: not offered');
   setSkyProbe(() => 1);
-  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['stargaze', 'stand']);
+  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['stargaze', 'cuddle', 'stand']);
   const r = actOk(s, 'stargaze', { id: bench }, { pid: 'p1', now: T0 + 2000 });
   assert.deepEqual([evs(r, 'stargazed')[0].a, evs(r, 'stargazed')[0].b], ['p1', 'p2']);
   assert.equal(act(s, 'stargaze', { id: bench }, { pid: 'p2', now: T0 + 3000 }).code, ERR.ALREADY_DONE);
-  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 3000, 'p1')), ['stand']);
+  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 3000, 'p1')), ['cuddle', 'stand']);
   valid(s);
   setSkyProbe(() => 0);
+});
+
+// ---- more intimate moments (2026-12-03): smooch, hold hands, massage, cuddle, goodnight, a candlelit date ----
+import { dateDish } from '../shared/rules/actions/coop.js';
+
+test('smooch / hold_hands / massage are moments; holding hands joins the two for a while', () => {
+  const s = farmAt(4);
+  runDue(s, T0);
+  for (const [i, kind] of ['smooch', 'hold_hands', 'massage'].entries()) {
+    const t = T0 + i * 60_000;
+    actOk(s, 'moment', { kind }, { pid: 'p1', now: t });
+    const r = actOk(s, 'moment', { kind }, { pid: 'p2', now: t + 1000, ext: near('p1') });
+    assert.equal(evs(r, 'moment')[0].kind, kind);
+  }
+  assert.deepEqual([s.farm.coop.hands.a, s.farm.coop.hands.b], ['p1', 'p2']);
+  assert.equal(s.farm.coop.hands.until, T0 + 60_000 + 1000 + COOP.moments.handsMs);
+  valid(s);
+});
+
+test('cuddle: both on the bench, a Heart each once a day', () => {
+  const { s, bench } = seatedPair();
+  const h = s.players.p2.hearts ?? 0;
+  const r = actOk(s, 'cuddle', { id: bench }, { pid: 'p1', now: T0 + 2000 });
+  assert.equal(evs(r, 'moment')[0].kind, 'cuddle');
+  assert.equal(s.players.p2.hearts, h + 1);
+  assert.equal(act(s, 'cuddle', { id: bench }, { pid: 'p2', now: T0 + 3000 }).code, ERR.ALREADY_DONE);
+  valid(s);
+});
+
+const house = (s) => Object.keys(s.farm.objects).find((k) => s.farm.objects[k].def === 'farmhouse');
+const at = (d) => ({ near: d, avatar: { p1: 10, p2: 10 }, online: ['p1', 'p2'] });
+
+test('goodnight: both at the farmhouse within 30 s: a Spark and a Heart each, once a day; too far is refused', () => {
+  const s = farmAt(4);
+  runDue(s, T0);
+  const id = house(s);
+  assert.ok(id, 'a farmhouse');
+  assert.equal(act(s, 'homeMoment', { kind: 'goodnight', id }, { pid: 'p1', now: T0, ext: at(200) }).code, ERR.TOO_FAR);
+  const w = actOk(s, 'homeMoment', { kind: 'goodnight', id }, { pid: 'p1', now: T0, ext: at(10) });
+  assert.equal(evs(w, 'momentWait')[0].kind, 'goodnight');
+  const r = actOk(s, 'homeMoment', { kind: 'goodnight', id }, { pid: 'p2', now: T0 + 20_000, ext: at(0) });
+  const ev = evs(r, 'homeMoment')[0];
+  assert.deepEqual([ev.kind, ev.a, ev.b], ['goodnight', 'p1', 'p2']);
+  for (const pid of ['p1', 'p2']) assert.equal(s.players[pid].spark, T0 + 20_000 + COOP.home.goodnight.sparkMs);
+  assert.equal(act(s, 'homeMoment', { kind: 'goodnight', id }, { pid: 'p1', now: T0 + 60_000, ext: at(0) }).code, ERR.ALREADY_DONE);
+  valid(s);
+});
+
+test('date: a candlelit dinner serves one dish from the Barn, 2 Hearts each; no dish, no date', () => {
+  const s = farmAt(4);
+  runDue(s, T0);
+  const id = house(s);
+  for (const it of COOP.home.date.dishes) { delete s.farm.inventory[it]; delete s.farm.overflow[it]; }
+  assert.equal(act(s, 'homeMoment', { kind: 'date', id }, { pid: 'p1', now: T0, ext: at(0) }).code, ERR.NO_ITEMS);
+  give(s, 'pizza', 1);
+  assert.equal(dateDish(s), 'pizza');
+  const h = s.players.p1.hearts ?? 0;
+  actOk(s, 'homeMoment', { kind: 'date', id }, { pid: 'p1', now: T0, ext: at(0) });
+  const r = actOk(s, 'homeMoment', { kind: 'date', id }, { pid: 'p2', now: T0 + 5000, ext: at(0) });
+  assert.equal(evs(r, 'homeMoment')[0].dish, 'pizza');
+  assert.equal(s.farm.inventory.pizza ?? 0, 0, 'the pizza was eaten');
+  assert.equal(s.players.p1.hearts, h + COOP.home.date.hearts);
+  valid(s);
 });

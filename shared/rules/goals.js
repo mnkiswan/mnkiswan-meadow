@@ -222,6 +222,13 @@ export function validateGoalsFarm(f, bad) {
     const mo = co.moment;
     if (!(mo === undefined || mo === null || (isObj(mo) && isPid(mo.by) && isCount(mo.at)
       && COOP.moments.kinds.includes(mo.k)))) bad('farm.coop.moment');
+    const ho = co.home;
+    if (!(ho === undefined || ho === null || (isObj(ho) && isPid(ho.by) && isCount(ho.at)
+      && COOP.home.kinds.includes(ho.k)))) bad('farm.coop.home');
+    const hd = co.hands;
+    if (!(hd === undefined || hd === null || (isObj(hd) && isPid(hd.a) && isPid(hd.b) && isCount(hd.until)))) {
+      bad('farm.coop.hands');
+    }
     const cb = co.combo;
     if (!(cb === null || (isObj(cb) && isInt(cb.d) && isCount(cb.n) && isCount(cb.at)))) bad('farm.coop.combo');
     const nm = co.named;

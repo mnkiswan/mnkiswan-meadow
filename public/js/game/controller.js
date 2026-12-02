@@ -886,7 +886,7 @@ export function createController({
   /** Working anywhere else stands me up from a Golden Hour bench (the avatar walks off to work). */
   function leaveSeat(verb) {
     if (verb !== 'fish') leaveDock(verb);
-    if (verb === 'sit' || verb === 'stand' || verb === 'cake' || verb === 'stargaze') return;   // the cake is eaten sitting down
+    if (verb === 'sit' || verb === 'stand' || verb === 'cake' || verb === 'stargaze' || verb === 'cuddle') return;   // the cake is eaten sitting down
     const bench = store.state?.farm.coop?.bench;
     if (!bench || !bench[me()]) return;
     const r = resolve(store, 'stand', null, {});
@@ -1782,10 +1782,86 @@ export function createController({
       if (r && r.type && r.code === undefined) perform(r, null, performance.now());
     }
     // a sweet moment (hug, kiss, slow dance): the partner choosing the same one within 4 s, side by side, makes it happen
-    if (COOP.moments.kinds.includes(id) && ACTIONS.moment && store.ready && canRun(store, 'moment', { kind: id }) === null) {
-      store.act('moment', { kind: id });
-    }
+    if (COOP.moments.kinds.includes(id) && ACTIONS.moment && store.ready) momentPress(id);
     return true;
+  }
+
+  /**
+   * A sweet moment (hug / kiss / slow dance; 2026-12-03 "not able to kiss"): press it, and say what happens next. It
+   * takes BOTH farmers choosing the same one within COOP.moments.windowMs, standing within `radius` tiles: alone,
+   * away or far apart, the farmer is told why instead of seeing nothing. Answering the partner's waiting invite
+   * completes it at once.
+   */
+  function momentPress(kind, { walked = false } = {}) {
+    const pid = partnerPid();
+    const name = pid ? store.state.players[pid]?.name ?? i18n.t('common.partner') : null;
+    if (!pid) { toast(i18n.t('game.moment.alone'), { kind: 'love' }); return; }
+    if (canRun(store, 'moment', { kind }) !== null) return;
+    const pose = view.partner?.pose?.(pid);
+    // 2026-12-03: too far apart, my farmer walks over to the partner first and asks on arrival
+    if (pose && !walked && Math.hypot(pose.x - avatar.pose.x, pose.z - avatar.pose.z) > COOP.moments.radius - 0.5) {
+      dismount();
+      toast(i18n.t('game.moment.walking', { name }), { kind: 'love', ms: 3000 });
+      avatar.walkTo(Math.floor(pose.x), Math.floor(pose.z), 1, 1, () => momentPress(kind, { walked: true }));
+      return;
+    }
+    const j = store.state.farm.coop?.moment;
+    const answering = Boolean(j && j.by === pid && j.k === kind && store.now() - j.at <= COOP.moments.windowMs);
+    store.act('moment', { kind });
+    if (!pose) { toast(i18n.t('game.moment.away', { name }), { kind: 'love', ms: 4000 }); return; }
+    if (!answering) toast(i18n.t(`game.moment.wait.${kind}`, { name }), { kind: 'love', ms: 4000 });
+  }
+
+  /** The farmhouse's object id, or null. */
+  const farmhouseId = () => (store.state ? Object.keys(store.state.farm.objects).sort().find((k) => store.state.farm.objects[k].def === 'farmhouse') ?? null : null);
+
+  /**
+   * The Romance menu (2026-12-03, ui/social.js): one entry point for every couple moment. Moments (kiss, smooch, hug,
+   * hold hands, massage, slow dance) ask the partner; bench ones (cuddle, stargaze, cake) need the two seated on one
+   * bench; farmhouse ones (goodnight, date) walk my farmer to the farmhouse first, then ask there.
+   */
+  function romance(kind) {
+    if (!store.ready || !store.state) return false;
+    const pid = partnerPid();
+    const name = pid ? store.state.players[pid]?.name ?? i18n.t('common.partner') : null;
+    if (!pid) { toast(i18n.t('game.moment.alone'), { kind: 'love' }); return false; }
+    if (COOP.moments.kinds.includes(kind)) {
+      if (EMOTES.includes(kind)) return emote(kind);
+      viewSocial('emote', me(), kind === 'smooch' ? 'smooch' : kind === 'hold_hands' ? 'hands' : kind === 'massage' ? 'massage' : 'heart');
+      audio?.play('emote');
+      momentPress(kind);
+      return true;
+    }
+    if (kind === 'cuddle' || kind === 'stargaze' || kind === 'cake') {
+      const seat = store.state.farm.coop?.bench?.[me()];
+      const type = kind === 'cake' ? 'shareCake' : kind;
+      if (!seat) { toast(i18n.t('game.romance.bench', { name }), { kind: 'love', ms: 4000 }); return false; }
+      const code = canRun(store, type, { id: seat.id });
+      if (code) { toast(i18n.t(code === ERR.NO_ITEMS ? 'game.romance.noCake' : code === ERR.ALREADY_DONE ? 'game.romance.today' : 'game.romance.bench', { name }), { kind: 'love', ms: 4000 }); return false; }
+      store.act(type, { id: seat.id });
+      return true;
+    }
+    if (kind === 'goodnight' || kind === 'date') {
+      const id = farmhouseId();
+      if (!id) return false;
+      const code = canRun(store, 'homeMoment', { kind, id });
+      if (code) { toast(i18n.t(code === ERR.NO_ITEMS ? 'game.romance.noDish' : code === ERR.ALREADY_DONE ? 'game.romance.today' : 'game.romance.home', { name }), { kind: 'love', ms: 4500 }); return false; }
+      const o = store.state.farm.objects[id];
+      const def = defOf('farmhouse');
+      const [w, d] = def && def.size ? footprint(def, o.rot ?? 0) : [4, 4];
+      dismount();
+      leaveSeat('home');
+      const ask = () => {
+        if (!store.ready || canRun(store, 'homeMoment', { kind, id }) !== null) return;
+        const j = store.state.farm.coop?.home;
+        const answering = Boolean(j && j.by === pid && j.k === kind && store.now() - j.at <= COOP.home.windowMs);
+        store.act('homeMoment', { kind, id });
+        if (!answering) toast(i18n.t(`game.moment.wait.${kind}`, { name }), { kind: 'love', ms: 5000 });
+      };
+      avatar.walkTo(o.x, o.z, w, d, ask);
+      return true;
+    }
+    return false;
   }
 
   function focusMe() { if (!interior.inside) view.focus(avatar.pose.x, avatar.pose.z); }
@@ -2639,6 +2715,7 @@ export function createController({
       // controller then only announces the key; otherwise it pings itself.
       case 'ping': emit('command', { cmd: 'ping' }); if (!uiSocial()) ping(); break;
       case 'emotes': emit('command', { cmd: 'emotes' }); break;
+      case 'romance': emit('command', { cmd: 'romance' }); break;
       case 'photo': photo(); break;
       case 'ride': ride(); break;
       case 'undo': e.preventDefault(); undo(); break;
@@ -2815,6 +2892,8 @@ export function createController({
     pin,
     ping,
     emote,
+    /** A couple moment from the Romance menu (2026-12-03): see romance() above. */
+    romance,
     /** Raw presence/social frame to the server (ui/social.js sends its pings and emotes through this). */
     send: (m) => send(m),
     focusMe,

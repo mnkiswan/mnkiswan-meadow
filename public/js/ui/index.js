@@ -1153,10 +1153,23 @@ function onFx(ev, by) {
     }
     case 'momentWait':
       // the partner chose a hug / kiss / slow dance: say who and how to answer (the same choice on the emote wheel)
-      if (other && ['hug', 'kiss', 'slow_dance'].includes(ev.kind)) {
-        mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), { kind: 'love', ms: 4000 });
+      // 2026-12-03: one press on the toast answers it (no hunting for the same emote on the wheel within 10 s)
+      if (other && ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'goodnight', 'date'].includes(ev.kind)) {
+        mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), {
+          kind: 'love', ms: 9000,
+          action: { label: t(`shell.moment.answer.${ev.kind}`), fn: () => (S.controller.romance ? S.controller.romance(ev.kind) : S.controller.emote?.(ev.kind)) },
+        });
       }
       return;
+    case 'homeMoment': {
+      // goodnight / a candlelit date (2026-12-03): fade to black on both farmers' screens
+      const me = S.store.pid;
+      if (ev.a !== me && ev.b !== me) return;
+      const partner = ev.a === me ? ev.b : ev.a;
+      const name = st?.players?.[partner]?.name ?? t('common.partner');
+      import('./romance.js').then((m) => m.fadeToBlack(ev.kind, { name, dish: ev.dish ? N(ev.dish) : null }));
+      return;
+    }
     case 'highFiveWait':
       // a phone has no T key: the hint in brackets goes for a finger (QA r1 S-16)
       if (other) mods.toasts.toast(touchText(t('shell.highFiveWait', { name: other.name }), touchPlayer(S.controller)), { kind: 'love', ms: 3000 });
@@ -1175,7 +1188,7 @@ export function heartsLine(state, me, ev) {
   const partner = Object.keys(state?.players ?? {}).find((p) => p !== me);
   if (!partner) return null;
   const them = state.players[partner]?.name ?? t('common.partner');
-  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake', 'cake', 'stargaze', 'hug', 'kiss', 'slow_dance'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them }) : '';
+  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake', 'cake', 'stargaze', 'hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'cuddle', 'goodnight', 'date'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them }) : '';
   return `+${ev.n} ♥${why ? `  ${why}` : ''}`;
 }
 

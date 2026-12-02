@@ -44,7 +44,23 @@ export const COOP = {
   /** Sweet moments (owner request 2026-12-02): a hug, a kiss on the cheek or a slow dance, from the emote wheel. Both
    * farmers choose the same one within `windowMs` with their avatars within `radius` tiles: the two do it together,
    * +`hearts` Heart each for the first of each kind a farm day (the moment itself has no limit). */
-  moments: { kinds: ['hug', 'kiss', 'slow_dance'], windowMs: sec(4), radius: 2, hearts: 1, perDay: 1, m: 'M1a' },
+  // 2026-12-03 (owner: "not able to kiss"): 10 s to answer and 3 tiles apart, so the partner has time to read the invite
+  // 2026-12-03 (owner: "the game is for adults, more intimate"): a kiss on the lips (`smooch`), holding hands (the two
+  // walk hand in hand for `handsMs`) and a shoulder massage. Fade-to-black intimacy only, never explicit
+  moments: { kinds: ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage'], windowMs: sec(10), radius: 3,
+    hearts: 1, perDay: 1, handsMs: min(10), m: 'M1a' },
+  /** Cuddling on the bench (2026-12-03): both seated on one bench, heads together: +`hearts` each, once a farm day. */
+  cuddle: { hearts: 1, perDay: 1, m: 'M1a' },
+  /** Moments at the farmhouse (2026-12-03), fade to black on both screens. Both choose the same within `windowMs`, each
+   * within `reach10` tenths of a tile of the farmhouse:
+   *   goodnight  going to bed together: "Well rested together", a Spark (+10 % personal XP) for `sparkMs`, +1 Heart each
+   *   date       a candlelit dinner: one dish from the Barn (the first of `dishes` there), +2 Hearts each
+   * Each once a farm day per farmer. The rules never read the sky; the client offers goodnight at dusk and night. */
+  home: { kinds: ['goodnight', 'date'], windowMs: sec(30), reach10: 40, perDay: 1,
+    goodnight: { hearts: 1, sparkMs: min(30) },
+    date: { hearts: 2, dishes: ['pumpkin_soup', 'potato_gratin', 'pizza', 'omelette', 'pancakes', 'apple_pie',
+      'cherry_pie', 'lemon_cake', 'chocolate_cake', 'sweetheart_cake'] },
+    m: 'M1a' },
   /** Stargazing on the bench (owner request 2026-12-02): both seated on one bench, either looks up: +`hearts` Heart each,
    * once a farm day per farmer. The rules never read the sky (each farmer's sky is a personal setting); the client
    * offers it when its own sky is at dusk or night. */

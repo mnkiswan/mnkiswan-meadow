@@ -32,7 +32,7 @@ import { defOf, cropOf } from '../../../shared/content/index.js';
 import { GROWTH } from '../../../shared/content/index.js';
 import { isReady } from '../../../shared/rules/time.js';
 import { occupantsOf } from '../../../shared/rules/grid.js';
-import { cakeCode, stargazeCode } from '../../../shared/rules/actions/coop.js';
+import { cakeCode, stargazeCode, cuddleCode } from '../../../shared/rules/actions/coop.js';
 import { skyIsDark } from './sky-probe.js';
 import { ERR } from '../../../shared/net/protocol.js';
 import { NURSERY, FISHING } from '../../../shared/content/index.js';
@@ -87,6 +87,8 @@ export const VERBS = Object.freeze({
   cake: { one: [one('shareCake')] },
   // ... and, under a dusk or night sky on this screen, look up at the stars together (rules `stargaze { id }`)
   stargaze: { one: [one('stargaze')] },
+  // ... and cuddle up, heads together (rules `cuddle { id }`, 2026-12-03)
+  cuddle: { one: [one('cuddle')] },
   place: { one: [['place', (t, o) => ({ def: o.def, x: o.x, z: o.z, rot: o.rot })]] },
   move: { one: [['move', (t, o) => ({ id: t.id, x: o.x, z: o.z, rot: o.rot })]] },
   moveBack: { one: [one('moveBack')] },
@@ -109,13 +111,13 @@ export const VERB_EVENTS = Object.freeze({
   uproot: ['uprooted'], pick: ['picked'], chop: ['chopped', 'cleared'], clear: ['cleared', 'chopped'],
   tend: ['collected', 'fed'], feed: ['fed'], collect: ['collected'], pet: ['petted'], collectTray: ['crafted'],
   fell: ['chopHit', 'giantFelled'], nurse: ['nursed'], openCrate: ['crateOpened'], openGift: ['giftOpened'],
-  cake: ['cakeShared'], stargaze: ['stargazed'],
+  cake: ['cakeShared'], stargaze: ['stargazed'], cuddle: ['moment'],
 });
 
 /** Verbs with no rules action: the client does them itself (riding a horse is cosmetic, GDD §3.4 Horse). */
 export const CLIENT_VERBS = Object.freeze(new Set(['ride', 'fish', 'nursePick']));
 /** Verbs a drag stroke does once, on the pressed target only. */
-export const ONCE_VERBS = Object.freeze(new Set(['sit', 'stand', 'cake', 'stargaze', 'fell', 'ride', 'fish', 'nursePick', 'openCrate', 'openGift']));
+export const ONCE_VERBS = Object.freeze(new Set(['sit', 'stand', 'cake', 'stargaze', 'cuddle', 'fell', 'ride', 'fish', 'nursePick', 'openCrate', 'openGift']));
 
 /** A balloon loot crate's def (content CRATE_DEF: kind 'crate'; wave 4b, wish 1). */
 export const isCrate = (def) => Boolean(def && (def.kind === 'crate' || def.crate === true));
@@ -227,6 +229,7 @@ export function describe(state, id, now, pid) {
       // the two of you on this bench with a Sweetheart Cake in the Barn: the bench offers it first (shareCake)
       t.cake = Boolean(t.mySeat && t.seatedOthers.length && cakeCode(state, pid, id, now) === null);
       t.stargaze = Boolean(t.mySeat && t.seatedOthers.length && skyIsDark() && stargazeCode(state, pid, id, now) === null);
+      t.cuddle = Boolean(t.mySeat && t.seatedOthers.length && cuddleCode(state, pid, id, now) === null);
       break;
     }
     case 'building': {
@@ -289,7 +292,7 @@ export function verbsFor(tool, t, { shift = false, spread = 'compost' } = {}) {
       if (k === 'building') return t.trayReady ? ['collectTray'] : [];
       if (k === 'debris') return t.tool === 'hand' ? ['clear'] : [];
       // a Fishing Dock (M2): sit down at its end and cast (game/fishing.js)
-      if (k === 'decor') return t.dock ? ['fish'] : t.seats ? (t.mySeat ? [...(t.cake ? ['cake'] : []), ...(t.stargaze ? ['stargaze'] : []), 'stand'] : ['sit']) : [];
+      if (k === 'decor') return t.dock ? ['fish'] : t.seats ? (t.mySeat ? [...(t.cake ? ['cake'] : []), ...(t.stargaze ? ['stargaze'] : []), ...(t.cuddle ? ['cuddle'] : []), 'stand'] : ['sit']) : [];
       return [];
     // a ripe plot under the Seed Bag harvests (release 1.0 M2, ux-first#2): never "Something is already growing there"
     case 'seed_bag': return k === 'plot' && !t.giant ? (t.ready ? ['harvest'] : ['plant']) : [];
@@ -376,6 +379,7 @@ export function seatText(state, id, pid, now = 0) {
   const nameOf = (p) => (Object.hasOwn(state.players, p) ? state.players[p].name : i18n.t('common.partner'));
   if (t.mySeat && t.cake) return i18n.t('game.seat.cake');
   if (t.mySeat && t.stargaze) return i18n.t('game.seat.stars');
+  if (t.mySeat && t.cuddle) return i18n.t('game.seat.cuddle');
   if (t.mySeat) return i18n.t(t.seatedOthers.length ? 'game.seat.together' : 'game.seat.mine');
   if (t.seatedOthers.length >= t.seats) return i18n.t('game.seat.full');
   // no pronoun: either farmer can be the one waiting

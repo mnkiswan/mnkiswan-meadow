@@ -871,7 +871,7 @@ export function statsLine(state, pid, now) {
 
 // verb -> catalog key ('dock.verb.*') of the hover card's "what a click does" line (release 1.0 S7, ux-first#16)
 const VERB_LINE = Object.freeze({ harvest: 'harvest', water: 'water', tend: 'tend', feed: 'tend', collect: 'collect', collectTray: 'collect',
-  pet: 'pet', pick: 'pick', chop: 'chop', fell: 'chop', sit: 'sit', stand: 'stand', cake: 'cake', stargaze: 'stars', fish: 'fish', ride: 'ride', openCrate: 'open',
+  pet: 'pet', pick: 'pick', chop: 'chop', fell: 'chop', sit: 'sit', stand: 'stand', cake: 'cake', stargaze: 'stars', cuddle: 'cuddle', fish: 'fish', ride: 'ride', openCrate: 'open',
   uproot: 'uproot', fertilize: 'spread', compost: 'spread', bottle: 'bottle', nurse: 'nurse', nursePick: 'nurse', openGift: 'open' });
 
 // verb -> the target's state that makes it happen now (a tool's verb that does not check it itself)

@@ -13,6 +13,10 @@
 //                             each, once a farm day per farmer (the client offers it under its own dusk / night sky)
 //   moment    { kind }        a hug / kiss / slow dance (COOP.moments.kinds): both choose the same kind within
 //                             windowMs with avatars within radius tiles; the first of each kind a day: a Heart each
+//   cuddle    { id }          both seated on bench `id`: heads together, +COOP.cuddle.hearts each, once a farm day each
+//   homeMoment { kind, id }   at the farmhouse `id` (COOP.home): 'goodnight' (bed together: a Spark + a Heart) or 'date'
+//                             (a candlelit dinner: one dish from the Barn, 2 Hearts); both choose the same kind within
+//                             windowMs, each within reach10 of the farmhouse (server-observed ext.near); once a day each
 //   highFive  {}              both press within COOP.highFive.windowMs with avatars within radius tiles: a Spark
 //                             (+10 % personal XP for 10 min) for both, 30-min cooldown, +1 Heart each (first 3 a day)
 //   keepsake  { item, to?, note? }  once a day per giver: one farm-produced good from the Barn, WRAPPED: release 1.0
@@ -168,11 +172,91 @@ export const moment = {
         const k = capTake(tx, pid, a.kind, m.perDay, day, 1) > 0 ? m.hearts : 0;
         if (k > 0) { addHearts(tx, pid, k); hearts = k; tx.emit({ e: 'hearts', pid, n: k, why: a.kind }); }
       }
+      // holding hands: the two walk hand in hand for a while (avatars-view draws the joined hands)
+      if (a.kind === 'hold_hands') tx.set(['farm', 'coop', 'hands'], { a: j.by, b: ctx.pid, until: ctx.now + m.handsMs });
       tx.emit({ e: 'moment', kind: a.kind, a: j.by, b: ctx.pid, hearts, by: ctx.pid });
       if (hearts > 0) feedAdd(tx, ctx, { k: 'moment', m: a.kind, a: j.by, b: ctx.pid });
     } else {
       tx.set(['farm', 'coop', 'moment'], { by: ctx.pid, at: ctx.now, k: a.kind });
       tx.emit({ e: 'momentWait', kind: a.kind, by: ctx.pid });
+    }
+  },
+};
+
+/** Why `pid` cannot cuddle on bench `id` at `now`, or null. */
+export function cuddleCode(state, pid, id, now) {
+  if (!seatsOf(state, id)) return ERR.BAD_ARGS;
+  const bench = state.farm.coop.bench;
+  if (!bench[pid] || bench[pid].id !== id || !seatedWith(state, pid, id).length) return ERR.NOT_READY;
+  return capUsed(state, pid, 'cuddle', dayOf(state, now)) >= COOP.cuddle.perDay ? ERR.ALREADY_DONE : null;
+}
+
+export const cuddle = {
+  schema: { id: V.objId },
+  check(state, a, ctx) {
+    return cuddleCode(state, ctx.pid, a.id, ctx.now);
+  },
+  apply(tx, a, ctx) {
+    const c = COOP.cuddle;
+    const partner = seatedWith(tx.state, ctx.pid, a.id)[0];
+    const day = dayOf(tx.state, ctx.now);
+    for (const pid of [ctx.pid, partner]) {
+      capTake(tx, pid, 'cuddle', c.perDay, day, 1);
+      if (c.hearts > 0) { addHearts(tx, pid, c.hearts); tx.emit({ e: 'hearts', pid, n: c.hearts, why: 'cuddle' }); }
+    }
+    tx.emit({ e: 'moment', kind: 'cuddle', id: a.id, a: ctx.pid, b: partner, hearts: c.hearts, by: ctx.pid });
+    feedAdd(tx, ctx, { k: 'moment', m: 'cuddle', a: ctx.pid, b: partner });
+  },
+};
+
+/** The dish a candlelit dinner would serve now (the first of COOP.home.date.dishes in the Barn beyond its Keep N), or null. */
+export function dateDish(state) {
+  return COOP.home.date.dishes.find((it) => available(state, it) > keptN(state, it)) ?? null;
+}
+
+/** Why `pid` cannot start / answer a farmhouse moment `kind` at farmhouse `id`, or null (ctx.ext.near when known). */
+export function homeCode(state, pid, kind, id, now, ext = null) {
+  const o = Object.hasOwn(state.farm.objects, id) ? state.farm.objects[id] : null;
+  if (!o || o.def !== 'farmhouse') return ERR.BAD_ARGS;
+  if (!othersOf(state, pid).length) return ERR.NOT_READY;
+  const near = ext && ext.near;
+  if (Number.isFinite(near) && near > COOP.home.reach10) return ERR.TOO_FAR;
+  if (capUsed(state, pid, kind, dayOf(state, now)) >= COOP.home.perDay) return ERR.ALREADY_DONE;
+  if (kind === 'date' && !dateDish(state)) return ERR.NO_ITEMS;
+  return null;
+}
+
+export const homeMoment = {
+  schema: { kind: V.oneOf(...COOP.home.kinds), id: V.objId },
+  check(state, a, ctx) {
+    return homeCode(state, ctx.pid, a.kind, a.id, ctx.now, ctx.ext);
+  },
+  apply(tx, a, ctx) {
+    const H = COOP.home;
+    const j = tx.get(['farm', 'coop', 'home']);
+    if (j && j.by !== ctx.pid && j.k === a.kind && hasPlayer(tx.state, j.by) && ctx.now - j.at <= H.windowMs
+      && capUsed(tx.state, j.by, a.kind, dayOf(tx.state, ctx.now)) < H.perDay) {
+      tx.set(['farm', 'coop', 'home'], null);
+      const day = dayOf(tx.state, ctx.now);
+      const k = H[a.kind];
+      let dish = null;
+      if (a.kind === 'date') { dish = dateDish(tx.state); consume(tx, dish, 1); }
+      for (const pid of [j.by, ctx.pid]) {
+        capTake(tx, pid, a.kind, H.perDay, day, 1);
+        if (k.hearts > 0) { addHearts(tx, pid, k.hearts); tx.emit({ e: 'hearts', pid, n: k.hearts, why: a.kind }); }
+        // "Well rested together": the high-five's Spark (+10 % personal XP), never shortening a longer one
+        if (k.sparkMs) {
+          const until = ctx.now + k.sparkMs;
+          const cur = tx.get(['players', pid, 'spark']);
+          if (!(Number.isSafeInteger(cur) && cur >= until)) tx.set(['players', pid, 'spark'], until);
+        }
+      }
+      tx.emit({ e: 'homeMoment', kind: a.kind, id: a.id, a: j.by, b: ctx.pid, hearts: k.hearts, dish,
+        until: k.sparkMs ? ctx.now + k.sparkMs : null, by: ctx.pid });
+      feedAdd(tx, ctx, { k: 'moment', m: a.kind, a: j.by, b: ctx.pid, ...(dish ? { item: dish } : {}) });
+    } else {
+      tx.set(['farm', 'coop', 'home'], { by: ctx.pid, at: ctx.now, k: a.kind });
+      tx.emit({ e: 'momentWait', kind: a.kind, id: a.id, by: ctx.pid });
     }
   },
 };

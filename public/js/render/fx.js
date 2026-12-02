@@ -1038,6 +1038,12 @@ export function createFx(layer, overlay, toScreenM, { iconRetryMs = 5000 } = {})
     if (ev.kind === 'slow_dance') f.ring(pos, { color: '#FF9FB0', radius: 2.2, duration: 1.6, opacity: 0.5 });
   });
   R.set('moment', () => {});
+  // goodnight / a candlelit date at the farmhouse: warm candle sparks and hearts over it (the screen fades to black)
+  R.set('homeMoment', (f, ev, pos) => {
+    if (!pos) return;
+    f.burst('glow', up(pos, 2.5), { n: 18, colors: ['#FFE27A', '#FFB86B'], speed: 1.2, up: 1.2, size: 0.3, grav: -0.02, drag: 0.5, life: 2.6, spread: 2 });
+    f.burst('heart', up(pos, 3), { n: 12, colors: ['#FF5A7A', '#FF9FB0', '#FFFFFF'], speed: 1.0, up: 2.4, size: 0.45, grav: -0.05, life: 2.2 });
+  });
   R.set('momentWait', () => {});
   // stargazing from the bench: a slow shower of twinkles above it and one shooting star
   R.set('stargazed', (f, ev, pos) => {

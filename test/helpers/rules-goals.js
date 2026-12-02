@@ -16,7 +16,7 @@ export { makeFarm, run, must, sys, plain, T0, mulberry32 };
 /** Every goals player action, for fuzzers (test/goals.fuzz.test.js; rules-economy's invariants test may import it). */
 export const GOALS_PLAYER_ACTIONS = Object.freeze(['orderFill', 'orderDiscard', 'orderPin', 'orderFlag', 'orderRush',
   'questDeliver', 'titlePick', 'claimGift', 'almanacReroll', 'noteAdd', 'noteDel', 'nameFarm', 'nameAnimal', 'markSeen',
-  'sit', 'stand', 'shareCake', 'stargaze', 'moment', 'highFive', 'keepsake', 'thank', 'tutDone', 'tutSkip', 'tutSwap', 'tutRestart',
+  'sit', 'stand', 'shareCake', 'stargaze', 'moment', 'cuddle', 'homeMoment', 'highFive', 'keepsake', 'thank', 'tutDone', 'tutSkip', 'tutSwap', 'tutRestart',
   // M1b (wave 2): the County Fair, the River Barge, the album, the townsfolk board
   'fairEnter', 'bargeLoad', 'bargeFlag', 'albumTrade', 'folkFill', 'folkFlag', 'folkGift', 'memoryPage',
   // M2 (wave 3): perks, the Seasonal Ribbon Track, season coats, the Friendly Duel

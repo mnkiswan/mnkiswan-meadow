@@ -99,6 +99,10 @@ const EMOTE_SVG = {
   // leaning into each other (a hug) and a kiss mark with a little heart (a kiss on the cheek)
   hug: '<path d="M18 40C6 31 3 25 3 19c0-5 4-8 8-8 3 0 6 2 7 5 1-3 4-5 7-5 4 0 8 3 8 8 0 6-3 12-15 21z" fill="#FF9FB0" stroke="#B02A4A" stroke-width="2"/><path d="M30 42c-10-7-13-13-13-18 0-4 3-7 7-7 3 0 5 2 6 4 1-2 3-4 6-4 4 0 7 3 7 7 0 5-3 11-13 18z" fill="#FF5A7A" stroke="#B02A4A" stroke-width="2"/>',
   kiss: '<path d="M8 27c4-6 9-8 13-6 2-2 4-2 6 0 4-2 9 0 13 6-5 5-10 8-16 8S13 32 8 27z" fill="#FF5A7A" stroke="#B02A4A" stroke-width="2" stroke-linejoin="round"/><path d="M8 27c6 2 11 3 16 3s10-1 16-3" fill="none" stroke="#B02A4A" stroke-width="1.5"/><path d="M38 14c-3-2-5-4-3-6 1-1 3 0 3 1 0-1 2-2 3-1 2 2 0 4-3 6z" fill="#FF5A7A"/>',
+  // 2026-12-03, more intimate moments: a kiss on the lips, joined hands, a shoulder massage
+  smooch: '<path d="M6 25c5-7 11-9 15-6 2-2 4-2 6 0 4-3 10-1 15 6-6 6-12 10-18 10S12 31 6 25z" fill="#E0284F" stroke="#8A1530" stroke-width="2" stroke-linejoin="round"/><path d="M6 25c6 3 12 4 18 4s12-1 18-4" fill="none" stroke="#8A1530" stroke-width="2"/><path d="M12 12c-3-2-5-4-3-6 1-1 3 0 3 1 0-1 2-2 3-1 2 2 0 4-3 6zM38 10c-3-2-5-4-3-6 1-1 3 0 3 1 0-1 2-2 3-1 2 2 0 4-3 6z" fill="#FF5A7A"/>',
+  hands: '<path d="M6 30c4-6 8-9 12-9h6l-4 6h5c2 0 3 2 1 3l-8 5c-4 2-8 2-12-1z" fill="#FFCFA0" stroke="#7A4B2C" stroke-width="2" stroke-linejoin="round"/><path d="M42 30c-4-6-8-9-12-9h-5l5 5-5 1c-2 0-2 2 0 3l7 4c4 2 7 2 10-1z" fill="#E8B48A" stroke="#7A4B2C" stroke-width="2" stroke-linejoin="round"/><path d="M24 14c-3-2-5-4-3-6 1-1 3 0 3 1 0-1 2-2 3-1 2 2 0 4-3 6z" fill="#FF5A7A"/>',
+  massage: '<circle cx="24" cy="30" r="9" fill="#FFCFA0" stroke="#7A4B2C" stroke-width="2"/><path d="M8 20c3-4 7-4 9-1M40 20c-3-4-7-4-9-1" fill="none" stroke="#7A4B2C" stroke-width="3" stroke-linecap="round"/><path d="M14 8l2 4M24 5v5M34 8l-2 4" stroke="#FF9FB0" stroke-width="2.5" stroke-linecap="round"/><path d="M20 30q4 3 8 0" fill="none" stroke="#7A4B2C" stroke-width="2" stroke-linecap="round"/>',
   // a slice of Sweetheart Cake (the bench's shared cake, `cakeShared`): never a menu emote, so not in EMOTES
   cake: '<path d="M6 30L38 18l4 10v12H6z" fill="#FFF1E0" stroke="#7A4B2C" stroke-width="2" stroke-linejoin="round"/><path d="M6 30L38 18l4 10" fill="none" stroke="#FF9FB0" stroke-width="4" stroke-linejoin="round"/><path d="M6 36h36" stroke="#FF5A7A" stroke-width="3"/><path d="M30 14c-4-3-6-6-3-8 2-1 3 1 3 2 0-1 1-3 3-2 3 2 1 5-3 8z" fill="#FF5A7A" stroke="#B02A4A" stroke-width="1.5"/>',
   cheer: '<path d="M8 40L20 12l16 16z" fill="#FFC83D" stroke="#B8860B" stroke-width="2" stroke-linejoin="round"/><circle cx="34" cy="10" r="3" fill="#FF5A7A"/><circle cx="41" cy="20" r="2.5" fill="#2BB3A3"/><circle cx="28" cy="5" r="2" fill="#4AA8E8"/><path d="M38 30l5 2M30 4l1-3" stroke="#FF7A6B" stroke-width="2.5" stroke-linecap="round"/>',
@@ -792,14 +796,40 @@ export function createAvatarsView(layers, overlay, toScreen) {
     }
   }
 
+  let handsEl = null;
+  function updateHands() {
+    const h = lastState?.farm?.coop?.hands;
+    const a = h ? av.get(h.a) : null;
+    const b = h ? av.get(h.b) : null;
+    const on = Boolean(h && a && b && a.root.visible && b.root.visible && (typeof now === 'function' ? now() : Date.now()) < h.until
+      && Math.hypot(a.root.position.x - b.root.position.x, a.root.position.z - b.root.position.z) / TILE_M <= 3);
+    if (!on) { if (handsEl && handsEl.style.display !== 'none') handsEl.style.display = 'none'; return 0; }
+    if (!handsEl) {
+      handsEl = document.createElement('div');
+      handsEl.className = 'hands-link';
+      handsEl.setAttribute('aria-hidden', 'true');
+      handsEl.textContent = '💞';
+      handsEl.style.cssText = 'position:absolute;left:0;top:0;font-size:22px;pointer-events:none;will-change:transform;filter:drop-shadow(0 1px 2px rgba(80,20,40,.5))';
+      overlay.appendChild(handsEl);
+    }
+    const mx = (a.root.position.x + b.root.position.x) / 2 / TILE_M;
+    const mz = (a.root.position.z + b.root.position.z) / 2 / TILE_M;
+    const s = toScreen(mx, mz, 0.95);
+    if (!s.visible) { handsEl.style.display = 'none'; return 0; }
+    handsEl.style.display = 'block';
+    handsEl.style.transform = `translate3d(${Math.round(s.x)}px, ${Math.round(s.y)}px, 0) translate(-50%, -50%)`;
+    return 1;
+  }
+
   /** A sweet moment (owner request 2026-12-02): face each other, a bubble each, hearts rising between the two. */
   function together(pa, pb, kind) {
     const a = av.get(pa);
     const b = pb ? av.get(pb) : null;
     if (!a) return;
-    const bubble = kind === 'slow_dance' ? 'dance' : kind === 'kiss' ? 'kiss' : 'hug';
+    const BUBBLE = { slow_dance: 'dance', kiss: 'kiss', smooch: 'smooch', hold_hands: 'hands', massage: 'massage', cuddle: 'hug' };
+    const bubble = BUBBLE[kind] ?? 'hug';
     emote(pa, bubble);
-    if (b) setTimeout(() => emote(pb, kind === 'kiss' ? 'heart' : bubble), 250);
+    if (b) setTimeout(() => emote(pb, kind === 'kiss' || kind === 'massage' ? 'heart' : bubble), 250);
     if (b && a.pose && b.pose) {
       a.faceTo = Math.atan2(b.pose.x - a.pose.x, b.pose.z - a.pose.z);
       b.faceTo = Math.atan2(a.pose.x - b.pose.x, a.pose.z - b.pose.z);
@@ -1756,6 +1786,8 @@ export function createAvatarsView(layers, overlay, toScreen) {
         want = Math.max(want, 1);
       }
     }
+    // holding hands (farm.coop.hands, 2026-12-03): a small heart joins the two at hand height while they walk together
+    want = Math.max(want, updateHands());
     for (const p of pets.values()) want = Math.max(want, updatePet(p, dt, t));
     // pings: bounce at 120 BPM, fade out; off-screen pings get an arrow on the screen edge
     for (let i = pings.length - 1; i >= 0; i--) {
@@ -1907,6 +1939,8 @@ export function createAvatarsView(layers, overlay, toScreen) {
       if (ev && PET_EVENTS.has(ev.e)) { petEvent(ev); return; }
       // a sweet moment (hug / kiss / slow dance): the two turn to each other, a bubble each, hearts between them
       if (ev && ev.e === 'moment') { together(ev.a, ev.b, ev.kind); return; }
+      // goodnight / a candlelit date: a heart bubble each (the screen fades to black, ui/romance.js)
+      if (ev && ev.e === 'homeMoment') { emote(ev.a, ev.kind === 'date' ? 'heart' : 'sleepy'); if (ev.b) emote(ev.b, 'heart'); return; }
       // stargazing from the bench: a star bubble each (the stars themselves are the fx recipe at the bench)
       if (ev && ev.e === 'stargazed') {
         emote(ev.a, 'star');

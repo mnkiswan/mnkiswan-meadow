@@ -105,7 +105,7 @@ export const KEYS = liveRows([
   ['1 – 9', 'settings.key.slots'], ['H', 'game.key.hand'], ['B', 'game.key.build'], ['R', 'settings.key.rotateGhost'],
   ['M', 'game.key.market'], ['I', 'game.key.barn'], ['O', 'game.key.orders'], ['J', 'game.key.journal'], [',', 'game.key.settings'],
   ['Q / E', 'settings.key.turn'], ['W A S D', 'settings.key.pan'], ['Wheel', 'settings.key.wheel'], ['Right-drag', 'settings.key.panShort'],
-  ['Shift + click', 'settings.key.uproot'], ['G', 'game.key.ping'], ['T', 'game.key.emotes'], ['F', 'settings.key.partner'],
+  ['Shift + click', 'settings.key.uproot'], ['G', 'game.key.ping'], ['T', 'game.key.emotes'], ['L', 'game.key.romance'], ['F', 'settings.key.partner'],
   ['Space', 'game.key.me'], ['P', 'game.key.photo'], ['Esc', 'settings.key.close'], ['F3', 'game.key.debug'],
 ]);
 
