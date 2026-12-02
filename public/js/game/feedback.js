@@ -262,6 +262,9 @@ export function soundsOf(ev, state) {
     case 'giftOpened': return ev.auto ? [] : [['find', { gain: 0.7 }], ['thanks', { gain: 0.6, at: 0.25 }]];
     // a Sweetheart Cake on the bench: a little "ta-da" and a warm thank-you chime
     case 'cakeShared': return [['find', { gain: 0.6 }], ['thanks', { gain: 0.6, at: 0.3 }]];
+    // the sweet moments and stargazing: the warm thank-you chime (the moment's own bubbles and hearts carry it)
+    case 'moment': case 'stargazed': return [['thanks', { gain: 0.7 }]];
+    case 'momentWait': return [];
     case 'gift': case 'almanacChest': case 'meterChest': case 'seedBasket': return [['acorn']];
     case 'almanacDone': return [['mastery', { gain: 0.7 }]];
     case 'almanacRerolled': return [['tab', { bus: 'ui' }]];

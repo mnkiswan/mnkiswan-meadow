@@ -29,4 +29,5 @@ export const RULES_VERSION = 16;                  // 5: wave-2 QA rules-content 
                                                  //    one: Rainbow Watering Can, Lucky Ladybugs, Busy-Bee Swarm,
                                                  //    Mabel's Golden Ticket, Shooting Star)
                                                  // 16: owner request 2026-12-02: `shareCake` (a Sweetheart Cake
-                                                 //    shared on a bench by the two farmers seated there)
+                                                 //    shared on a bench by the two farmers seated there),
+                                                 //    `stargaze` on a bench and `moment` (hug, kiss, slow dance)

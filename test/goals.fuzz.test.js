@@ -44,6 +44,8 @@ function randomGoalsAction(rnd, s, bench, hen) {
     case 'sit': return [type, { id: bench }];
     case 'stand': return [type, {}];
     case 'highFive': return [type, {}];
+    case 'stargaze': return [type, { id: bench }];
+    case 'moment': return [type, { kind: pick(['hug', 'kiss', 'slow_dance']) }];
     case 'shareCake': return [type, rnd() < 0.5 ? { id: bench } : { id: bench, confirm: ['RESERVED'] }];
     case 'keepsake': return [type, rnd() < 0.5 ? { item: 'wheat', ...(rnd() < 0.5 ? { note: 'for you' } : {}) }
       : { item: 'egg', confirm: ['RESERVED'] }];

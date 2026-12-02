@@ -118,7 +118,9 @@ export const CLOSE = Object.freeze({
 });
 
 /** The free emotes every player has (GDD §6.2 #2). Relayed only if listed here. */
-export const EMOTES = Object.freeze(['wave', 'heart', 'laugh', 'thumbs_up', 'come_here', 'cheer', 'high_five', 'dance']);
+// + the sweet moments (owner request 2026-12-02: hug, kiss, slow_dance; each also presses the rules' `moment`)
+export const EMOTES = Object.freeze(['wave', 'heart', 'laugh', 'thumbs_up', 'come_here', 'cheer', 'high_five', 'dance',
+  'hug', 'kiss', 'slow_dance']);
 
 /** Map ping kinds (`mark`). */
 export const MARKS = Object.freeze(['look', 'help', 'heart']);
