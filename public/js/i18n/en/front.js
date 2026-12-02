@@ -15,6 +15,7 @@ export default {
   'front.act.starSub': 'on GitHub',
   'front.act.github': 'Open GitHub',
   'front.act.ttl': 'Farms idle for 7 days are deleted.',
+  'front.adult': 'For adults: romantic moments between partners (kisses, cuddles, going to bed together, always fade to black).',
 
   // starting a farm (js/landing.js)
   'front.start.busy': 'Planting your farm…',

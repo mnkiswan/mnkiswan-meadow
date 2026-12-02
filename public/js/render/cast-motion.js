@@ -12,6 +12,8 @@ export const GESTURE_TIME = {
   // close waltz; massage (the giver, standing behind) / relax (the one massaged); cuddle (seated, leaning into the
   // partner: extra.side); stargaze (seated, looking up, pointing); eat (a forkful of cake); yawn (goodnight)
   smooch: 3.2, slowDance: 7.5, massage: 4.2, relax: 4.2, cuddle: 4.5, stargaze: 4.0, eat: 2.6, yawn: 2.2,
+  // feed = holding a fruit up to the partner's mouth (the partner plays `eat`)
+  feed: 2.8,
 };
 
 /** Blend limb direction `v` toward `to` by `k` (0..1), in place. */
@@ -90,6 +92,14 @@ function romance(pose, time, gesture, age, stance, still, extra) {
         pose.nod += beat * (.12 + bite * .06);
         break;
       }
+      case 'feed': {
+        // a berry held up to the partner's lips, the other hand cupped under it
+        const offer = .85 + Math.sin(age * 3) * .08;
+        mix(L[2], [-.18, .1, .98], beat); mix(L[3], [.12, offer * .5, .85], beat);
+        mix(L[0], [.2, -.3, .9], beat); mix(L[1], [-.7, .05, .7], beat);
+        pose.lean += beat * .14; pose.nod += beat * .08;
+        break;
+      }
       case 'yawn': {
         // a long stretch and a yawn before bed
         mix(L[0], [.35, .95, -.05], beat); mix(L[1], [-.2, 1, -.1], beat);
@@ -99,6 +109,18 @@ function romance(pose, time, gesture, age, stance, still, extra) {
       }
       default:
     }
+  }
+  // a piggyback ride: the rider's arms round the carrier's neck (legs come from the 'ride' stance); the carrier's
+  // hands behind, under the rider's knees
+  if (!still && extra && extra.piggy) {
+    mix(L[0], [.3, .15, .95], 1); mix(L[1], [-.85, .05, .45], 1);
+    mix(L[2], [-.3, .15, .95], 1); mix(L[3], [.85, .05, .45], 1);
+    pose.lean += .22;
+  }
+  if (!still && extra && extra.carry) {
+    mix(L[0], [.42, -.62, -.6], 1); mix(L[1], [.12, -.1, -.99], 1);
+    mix(L[2], [-.42, -.62, -.6], 1); mix(L[3], [-.12, -.1, -.99], 1);
+    pose.lean += .18;
   }
   // holding hands: the near arm reaches down and out to the partner's hand (only while the two walk close)
   const h = extra && extra.hold;

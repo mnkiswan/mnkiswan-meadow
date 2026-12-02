@@ -187,3 +187,69 @@ test('date: a candlelit dinner serves one dish from the Barn, 2 Hearts each; no 
   assert.equal(s.players.p1.hearts, h + COOP.home.date.hearts);
   valid(s);
 });
+
+// ---- love letters, piggyback, feeding each other, love level, anniversaries (2026-12-03) ----
+import { loveLevel, anniversaryOf, feedFruit } from '../shared/rules/actions/coop.js';
+
+test('love letters: sealed for the partner, opened once, a Heart each for the first a day', () => {
+  const s = farmAt(4);
+  runDue(s, T0);
+  const h1 = s.players.p1.hearts ?? 0;
+  actOk(s, 'loveLetter', { text: 'Meet me by the pond tonight ♥' }, { pid: 'p1', now: T0 });
+  assert.equal(s.farm.coop.letters.p2.text, 'Meet me by the pond tonight ♥');
+  assert.equal(act(s, 'readLetter', {}, { pid: 'p1', now: T0 + 1 }).code, ERR.NOT_FOUND, 'nothing waits for the writer');
+  const r = actOk(s, 'readLetter', {}, { pid: 'p2', now: T0 + 1000 });
+  assert.equal(evs(r, 'letterRead')[0].from, 'p1');
+  assert.equal(s.farm.coop.letters.p2, undefined);
+  assert.equal(s.players.p1.hearts, h1 + COOP.letters.hearts);
+  assert.equal(act(s, 'loveLetter', { text: '   ' }, { pid: 'p1', now: T0 + 2000 }).code, ERR.BAD_ARGS);
+  for (let i = 1; i < COOP.letters.perDay; i++) actOk(s, 'loveLetter', { text: `again ${i}` }, { pid: 'p1', now: T0 + 3000 + i });
+  assert.equal(act(s, 'loveLetter', { text: 'too many' }, { pid: 'p1', now: T0 + 9000 }).code, ERR.CAP);
+  valid(s);
+});
+
+test('piggyback: the one who asked rides the other; either ends it', () => {
+  const s = farmAt(4);
+  runDue(s, T0);
+  actOk(s, 'moment', { kind: 'piggyback' }, { pid: 'p2', now: T0 });
+  actOk(s, 'moment', { kind: 'piggyback' }, { pid: 'p1', now: T0 + 1000, ext: near('p2') });
+  assert.deepEqual([s.farm.coop.carry.by, s.farm.coop.carry.rider], ['p1', 'p2']);
+  valid(s);
+  actOk(s, 'carryEnd', {}, { pid: 'p2', now: T0 + 5000 });
+  assert.equal(s.farm.coop.carry, null);
+  assert.equal(act(s, 'carryEnd', {}, { pid: 'p1', now: T0 + 6000 }).code, ERR.ALREADY_DONE);
+});
+
+test('feeding each other uses one fruit from the Barn; none, no feeding', () => {
+  const s = farmAt(4);
+  runDue(s, T0);
+  for (const it of COOP.moments.fruits) { delete s.farm.inventory[it]; delete s.farm.overflow[it]; }
+  assert.equal(act(s, 'moment', { kind: 'feed' }, { pid: 'p1', now: T0 }).code, ERR.NO_ITEMS);
+  give(s, 'cherry', 2);
+  assert.equal(feedFruit(s), 'cherry');
+  actOk(s, 'moment', { kind: 'feed' }, { pid: 'p1', now: T0 });
+  const r = actOk(s, 'moment', { kind: 'feed' }, { pid: 'p2', now: T0 + 500, ext: near('p1') });
+  assert.equal(evs(r, 'moment')[0].item, 'cherry');
+  assert.equal(s.farm.inventory.cherry, 1);
+  valid(s);
+});
+
+test('love level climbs with both farmers\' Hearts; anniversaries every 30 and 365 farm days', () => {
+  const s = farmAt(4);
+  s.players.p1.hearts = 7; s.players.p2.hearts = 5;
+  assert.deepEqual(loveLevel(s), { hearts: 12, level: 2, from: 10, next: 30 });
+  const born = s.meta.createdAt;
+  assert.equal(anniversaryOf(s, born).today, null);
+  assert.deepEqual(anniversaryOf(s, born + 30 * DAY).today, { kind: 'month', n: 1 });
+  assert.deepEqual(anniversaryOf(s, born + 365 * DAY).today, { kind: 'year', n: 1 });
+  const id = house(s);
+  runDue(s, born + 30 * DAY);
+  assert.equal(act(s, 'homeMoment', { kind: 'anniversary', id }, { pid: 'p1', now: born + 31 * DAY, ext: at(0) }).code, ERR.NOT_READY);
+  const t = born + 30 * DAY + 3600_000;
+  const h = s.players.p1.hearts;
+  actOk(s, 'homeMoment', { kind: 'anniversary', id }, { pid: 'p1', now: t, ext: at(0) });
+  const r = actOk(s, 'homeMoment', { kind: 'anniversary', id }, { pid: 'p2', now: t + 5000, ext: at(0) });
+  assert.deepEqual([evs(r, 'homeMoment')[0].ann, evs(r, 'homeMoment')[0].n], ['month', 1]);
+  assert.equal(s.players.p1.hearts, h + COOP.anniversary.month.hearts);
+  valid(s);
+});

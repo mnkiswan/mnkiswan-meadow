@@ -374,3 +374,7 @@ html.i18n-wait body.landing { visibility: hidden; }
   .ld-act:hover .ld-act-ic, .ld-act:focus-visible .ld-act-ic { transform: none; }
   .ld-sheet[open] { animation: none; }
 }
+
+/* 18+ (2026-12-03): the game has romantic couple moments (fade to black) */
+.ld-adult { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 6px 0 2px; padding: 0 8px; font: 600 .8125rem/1.35 var(--font); color: var(--lilac); text-wrap: balance; }
+.ld-adult-badge { flex: none; padding: 2px 6px; border-radius: 6px; background: #B02A4A; color: #FFF; font: 800 .75rem/1.2 var(--font); }

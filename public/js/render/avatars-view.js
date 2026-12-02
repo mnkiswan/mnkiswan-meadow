@@ -808,6 +808,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
     slow_dance: ['slowDance', 'slowDance', .5, 'face'], massage: ['massage', 'relax', .42, 'behind'],
     cuddle: ['cuddle', 'cuddle', 0, 'seat'], stargaze: ['stargaze', 'stargaze', 0, 'seat'], cake: ['eat', 'eat', 0, 'seat'],
     hold_hands: ['hug', 'hug', .55, 'face'], goodnight: ['yawn', 'yawn', .8, 'face'], date: ['smooch', 'smooch', .32, 'face'],
+    feed: ['feed', 'eat', .5, 'face'], piggyback: ['hug', 'hug', .4, 'face'], anniversary: ['slowDance', 'slowDance', .5, 'face'],
   };
   let pair = null;
 
@@ -876,6 +877,22 @@ export function createAvatarsView(layers, overlay, toScreen) {
     pair = null;
     if (!p) return;
     for (const x of [p.a, p.b]) if (x.castGesture && clock - x.castGesture.at < 0) x.castGesture = null;
+  }
+
+  /**
+   * A piggyback ride (farm.coop.carry): the rider is drawn on the carrier's back while the two are close (the rider's
+   * client walks after the carrier). { role: 'rider' | 'carrier', x?, z?, y?, face? } or null.
+   */
+  function carryOf(a) {
+    const c = lastState?.farm?.coop?.carry;
+    if (!c || now() >= c.until || (c.by !== a.pid && c.rider !== a.pid)) return null;
+    const carrier = av.get(c.by);
+    const rider = av.get(c.rider);
+    if (!carrier || !rider || !carrier.root.visible || !rider.root.visible || carrier.riding || rider.riding) return null;
+    if (Math.hypot(carrier.root.position.x - rider.root.position.x, carrier.root.position.z - rider.root.position.z) > 2.5 * TILE_M) return null;
+    if (a === carrier) return { role: 'carrier' };
+    const f = carrier.facing ?? 0;
+    return { role: 'rider', x: carrier.root.position.x - Math.sin(f) * .24, z: carrier.root.position.z - Math.cos(f) * .24, y: .62, face: f };
   }
 
   /** The near hand reaching for the partner's while the two hold hands (farm.coop.hands): a unit vector in my frame. */
@@ -1732,8 +1749,11 @@ export function createAvatarsView(layers, overlay, toScreen) {
       // a couple moment: drawn stepped in to the partner (pairPlace), blended in and out
       const pp = sk > 0 ? null : pairPlace(a);
       if (pp) { tx += (pp.x - tx) * pp.w; tz += (pp.z - tz) * pp.w; }
+      // a piggyback ride: the rider sits on the carrier's back
+      const cr = sk > 0 ? null : carryOf(a);
+      if (cr && cr.role === 'rider') { tx = cr.x; tz = cr.z; }
       const prevX = a.root.position.x; const prevZ = a.root.position.z;
-      a.root.position.set(tx, 0, tz);
+      a.root.position.set(tx, cr && cr.role === 'rider' ? cr.y : 0, tz);
       const moved = Math.hypot(tx - prevX, tz - prevZ);
       const inst = dt > 0 ? moved / dt : 0;
       a.speed += (Math.min(inst, 8) - a.speed) * Math.min(1, dt * 10);
@@ -1745,6 +1765,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
       if (a.companionFace !== undefined) face = a.companionFace;
       if (sk > 0) face = seat.face;
       if (pp && pp.w > .05) face = pp.face;
+      if (cr && cr.role === 'rider') face = cr.face;
       a.facing += angleDelta(a.facing, face) * Math.min(1, dt * 12);
       a.root.rotation.y = a.facing;
       // Golden Hour: the halo warms to gold and pulses; hearts and glints rise round the farmer (ambient particles)
@@ -1785,11 +1806,13 @@ export function createAvatarsView(layers, overlay, toScreen) {
           const age = gesture ? clock - gesture.at : 0;
           if (gesture && age >= GESTURE_TIME[gesture.kind]) a.castGesture = null;
           const hold = holdOf(a);
+          const carry = carryOf(a);
+          const piggy = carry?.role === 'rider';
           a.rig.cast.update({
-            time: clock, speed: a.speed, gesture: age >= 0 ? a.castGesture?.kind : null, age: Math.max(0, age), tool: a.tool,
-            stance: a.fish ? 'fish' : a.riding ? 'ride' : sk > 0 ? 'seat' : null,
+            time: clock, speed: piggy ? 0 : a.speed, gesture: age >= 0 ? a.castGesture?.kind : null, age: Math.max(0, age), tool: a.tool,
+            stance: a.fish ? 'fish' : a.riding || piggy ? 'ride' : sk > 0 ? 'seat' : null,
             still: motion === 'still',
-            extra: hold || a.castGesture?.side ? { hold, side: a.castGesture?.side } : null,
+            extra: hold || carry || a.castGesture?.side ? { hold: carry ? null : hold, side: a.castGesture?.side, piggy, carry: carry?.role === 'carrier' } : null,
           });
           const toolObject = a.rig.toolObj;
           if (toolObject && a.rig.cast.hand && a.rig.toolGrip) {
@@ -1825,7 +1848,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
       // the plate sits 10 px above the measured head top (hat or hair: VISUAL-AFTER C5), higher on horseback
       const sitDy = a.rig ? sk * ((seat && seat.y ? seat.y : SEAT_HIPS.sunset_bench) - (a.rig.hipsY || 0.95)) : -sk * 0.5;
       const headY = (a.rig?.cast?.root.visible ? 1.95 : a.rig?.topY ?? 2.0) + sitDy + (a.riding ? RIDE.saddle - (a.rig ? a.rig.hipsY * 0.55 : 0.5) : 0);
-      const s = visible ? toScreen(px, pz, headY) : null;
+      const s = visible ? toScreen(px, pz, headY + (a.root.position.y || 0)) : null;   // + a piggyback rider's lift
       if (s && s.visible) {
         const feet = toScreen(px, pz, 0);
         const k = Math.min(1.3, Math.max(0.72, Math.abs(feet.y - s.y) / 70));
@@ -1845,6 +1868,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
     }
     // holding hands (farm.coop.hands): the arms do it (cast-motion extra.hold); keep drawing while it lasts
     if (lastState?.farm?.coop?.hands && now() < lastState.farm.coop.hands.until) want = Math.max(want, 1);
+    if (lastState?.farm?.coop?.carry && now() < lastState.farm.coop.carry.until) want = Math.max(want, 1);
     if (pair) want = Math.max(want, WANT.MOVING);
     for (const p of pets.values()) want = Math.max(want, updatePet(p, dt, t));
     // pings: bounce at 120 BPM, fade out; off-screen pings get an arrow on the screen edge

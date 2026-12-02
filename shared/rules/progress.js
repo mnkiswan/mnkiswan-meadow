@@ -106,6 +106,9 @@ export const GOALS_EVENTS = Object.freeze({
   moment: 'kind, a, b, hearts, by, id?             (a hug / kiss / smooch / slow dance / hold_hands / massage / cuddle '
     + 'together; hearts 0 after the first of the day)',
   homeMoment: 'kind, id, a, b, hearts, dish, until, by  (goodnight / a candlelit date at the farmhouse id: fade to black)',
+  letterSent: 'to, by                              (a sealed love letter left for `to`)',
+  letterRead: 'from, at, by                        (the letter from `from` was opened by `by`)',
+  carryEnded: 'by                                  (a piggyback ride ended)',
   momentWait: 'kind, by                             (the first of the two chose a sweet moment; the partner has COOP.moments.windowMs)',
   tutorialStep: 'pid, track, step, done, skipped?',
   seen: 'pid, kind, id',
