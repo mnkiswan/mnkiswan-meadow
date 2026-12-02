@@ -1611,6 +1611,8 @@ export const view = {
   emote(pid, kind) { call(R?.avatars, 'emote', pid, kind); dirty = true; },
   ping(pid, x, z) { call(R?.avatars, 'ping', pid, x, z); dirty = true; },
   highFive(pidA, pidB) { call(R?.avatars, 'highFive', pidA, pidB); dirty = true; },
+  /** The sky's night factor on this screen now, 0 (day) .. 1 (night): the bench's stargazing (game/sky-probe.js). */
+  skyNight() { return R?.sky0?.night ?? 0; },
   pet(id) { call(R?.animals, 'pet', id); dirty = true; },
 
   onFrame(fn) { frameFns.add(fn); return () => frameFns.delete(fn); },

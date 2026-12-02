@@ -64,3 +64,63 @@ test('the bench offers the cake first to a seated farmer, then standing up as be
   actOk(s, 'shareCake', { id: bench }, { pid: 'p1', now: T0 + 2000 });
   assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 3000, 'p1')), ['stand'], 'eaten today');
 });
+
+// ---- more sweet things to do together (owner request 2026-12-02): hug, kiss, slow dance; stargazing on the bench ----
+import { setSkyProbe } from '../public/js/game/sky-probe.js';
+
+const near = (other, d = 10) => ({ avatar: { [other]: d }, online: ['p1', 'p2'] });
+
+test('moment: both choose the same one within 4 s side by side: it happens, a Heart each for the first of the day', () => {
+  const s = farmAt(4);
+  runDue(s, T0);
+  const h1 = s.players.p1.hearts ?? 0;
+  const h2 = s.players.p2.hearts ?? 0;
+  const w = actOk(s, 'moment', { kind: 'hug' }, { pid: 'p1', now: T0 });
+  assert.equal(evs(w, 'momentWait')[0].kind, 'hug');
+  const r = actOk(s, 'moment', { kind: 'hug' }, { pid: 'p2', now: T0 + 2000, ext: near('p1') });
+  const ev = evs(r, 'moment')[0];
+  assert.deepEqual([ev.kind, ev.a, ev.b, ev.hearts], ['hug', 'p1', 'p2', COOP.moments.hearts]);
+  assert.equal(s.players.p1.hearts, h1 + 1);
+  assert.equal(s.players.p2.hearts, h2 + 1);
+  assert.ok(feedRows(s).some(([, row]) => row.k === 'moment' && row.m === 'hug'));
+  valid(s);
+  // another hug the same day: still a hug, no more Hearts and no new feed line
+  const n = s.farm.feed.n;
+  actOk(s, 'moment', { kind: 'hug' }, { pid: 'p2', now: T0 + 10_000 });
+  const again = actOk(s, 'moment', { kind: 'hug' }, { pid: 'p1', now: T0 + 11_000, ext: near('p2') });
+  assert.equal(evs(again, 'moment')[0].hearts, 0);
+  assert.equal(s.players.p1.hearts, h1 + 1);
+  assert.equal(s.farm.feed.n, n);
+  // a kiss is its own first of the day
+  actOk(s, 'moment', { kind: 'kiss' }, { pid: 'p1', now: T0 + 20_000 });
+  actOk(s, 'moment', { kind: 'kiss' }, { pid: 'p2', now: T0 + 21_000, ext: near('p1') });
+  assert.equal(s.players.p1.hearts, h1 + 2);
+});
+
+test('moment: a different choice, too late or too far apart only waits; a kind outside the list is refused', () => {
+  const s = farmAt(4);
+  runDue(s, T0);
+  actOk(s, 'moment', { kind: 'hug' }, { pid: 'p1', now: T0 });
+  let r = actOk(s, 'moment', { kind: 'kiss' }, { pid: 'p2', now: T0 + 500, ext: near('p1') });
+  assert.equal(evs(r, 'moment').length, 0, 'a kiss does not answer a hug');
+  r = actOk(s, 'moment', { kind: 'kiss' }, { pid: 'p1', now: T0 + 500 + COOP.moments.windowMs + 1, ext: near('p2') });
+  assert.equal(evs(r, 'moment').length, 0, 'too late');
+  r = actOk(s, 'moment', { kind: 'kiss' }, { pid: 'p2', now: T0 + 6000, ext: near('p1', 50) });
+  assert.equal(evs(r, 'moment').length, 0, 'too far apart');
+  assert.equal(act(s, 'moment', { kind: 'smooch' }, { pid: 'p1', now: T0 + 7000 }).code, ERR.BAD_ARGS);
+  valid(s);
+});
+
+test('stargaze: both on the bench, once a farm day each; the bench offers it only under a dark sky', () => {
+  const { s, bench } = seatedPair();
+  setSkyProbe(() => 0);
+  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['stand'], 'daylight: not offered');
+  setSkyProbe(() => 1);
+  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 2000, 'p1')), ['stargaze', 'stand']);
+  const r = actOk(s, 'stargaze', { id: bench }, { pid: 'p1', now: T0 + 2000 });
+  assert.deepEqual([evs(r, 'stargazed')[0].a, evs(r, 'stargazed')[0].b], ['p1', 'p2']);
+  assert.equal(act(s, 'stargaze', { id: bench }, { pid: 'p2', now: T0 + 3000 }).code, ERR.ALREADY_DONE);
+  assert.deepEqual(verbsFor('hand', describe(s, bench, T0 + 3000, 'p1')), ['stand']);
+  valid(s);
+  setSkyProbe(() => 0);
+});

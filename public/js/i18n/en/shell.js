@@ -73,6 +73,13 @@ export default {
   'shell.hearts.keepsake': 'A keepsake from {name}',
   'shell.hearts.cake': 'A Sweetheart Cake with {name}',
   'shell.highFiveWait': '{name} holds up a hand for a high five ✋ (T)',
+  'shell.moment.wait.hug': '{name} opens their arms for a hug 🤗 (T)',
+  'shell.moment.wait.kiss': '{name} leans in for a kiss on the cheek 😘 (T)',
+  'shell.moment.wait.slow_dance': '{name} asks you for a slow dance 💞 (T)',
+  'shell.hearts.stargaze': 'Stargazing with {name}',
+  'shell.hearts.hug': 'A hug with {name}',
+  'shell.hearts.kiss': 'A kiss from {name}',
+  'shell.hearts.slow_dance': 'A slow dance with {name}',
 
   // index.html: the HUD skeleton's names for screen readers and its tips
   'shell.html.canvas': 'The farm. Click a plot to plant or harvest; Q and E rotate the view.',

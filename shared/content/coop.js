@@ -7,7 +7,8 @@ import { sec, min, h } from './units.js';
 export const COOP = {
   /** #2 pings, emotes and notes. */
   pings: { perMs: sec(1), m: 'M1a' },
-  emotes: { free: ['wave', 'heart', 'laugh', 'thumbs_up', 'come_here', 'cheer', 'high_five', 'dance'], m: 'M1a' },
+  emotes: { free: ['wave', 'heart', 'laugh', 'thumbs_up', 'come_here', 'cheer', 'high_five', 'dance', 'hug', 'kiss',
+    'slow_dance'], m: 'M1a' },
   notes: { maxChars: 140, maxOpen: 30, m: 'M1a' },
   /** #3 help flags: anyone may fill a flagged order / crate / request / bundle slot for the normal reward; when the
    * OTHER player fills it, +10 % XP on it and +1 Heart each. Self-fill pays no bonus (§9 #19). */
@@ -40,6 +41,14 @@ export const COOP = {
    * of them shares a Sweetheart Cake from the Barn and the two eat it together: +1 Heart each, once a farm day per
    * farmer (the cake is baked at the Bakery as usual; this only gives it a sweeter use). */
   cake: { item: 'sweetheart_cake', hearts: 1, perDay: 1, m: 'M1a' },
+  /** Sweet moments (owner request 2026-12-02): a hug, a kiss on the cheek or a slow dance, from the emote wheel. Both
+   * farmers choose the same one within `windowMs` with their avatars within `radius` tiles: the two do it together,
+   * +`hearts` Heart each for the first of each kind a farm day (the moment itself has no limit). */
+  moments: { kinds: ['hug', 'kiss', 'slow_dance'], windowMs: sec(4), radius: 2, hearts: 1, perDay: 1, m: 'M1a' },
+  /** Stargazing on the bench (owner request 2026-12-02): both seated on one bench, either looks up: +`hearts` Heart each,
+   * once a farm day per farmer. The rules never read the sky (each farmer's sky is a personal setting); the client
+   * offers it when its own sky is at dusk or night. */
+  stargaze: { hearts: 1, perDay: 1, m: 'M1a' },
   /** #11 keepsake gift: once a day per giver, a bouquet from a flower crop or a farm-produced good; leaves the Barn,
    * goes to the partner's keepsake shelf. No coins.
    * Release 1.0 (D1 Surprise gifts, features#F1; M30; critique#29): the gift waits WRAPPED in front of the farmhouse

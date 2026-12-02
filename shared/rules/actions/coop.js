@@ -9,6 +9,10 @@
 //   shareCake { id }          both farmers seated on bench `id`: either one shares a Sweetheart Cake from the Barn
 //                             (COOP.cake.item) and they eat it together: +COOP.cake.hearts Hearts each, once a farm
 //                             day per farmer (owner request 2026-12-02)
+//   stargaze  { id }          both farmers seated on bench `id`: they look up at the stars together, +COOP.stargaze.hearts
+//                             each, once a farm day per farmer (the client offers it under its own dusk / night sky)
+//   moment    { kind }        a hug / kiss / slow dance (COOP.moments.kinds): both choose the same kind within
+//                             windowMs with avatars within radius tiles; the first of each kind a day: a Heart each
 //   highFive  {}              both press within COOP.highFive.windowMs with avatars within radius tiles: a Spark
 //                             (+10 % personal XP for 10 min) for both, 30-min cooldown, +1 Heart each (first 3 a day)
 //   keepsake  { item, to?, note? }  once a day per giver: one farm-produced good from the Barn, WRAPPED: release 1.0
@@ -117,6 +121,59 @@ export const shareCake = {
     }
     tx.emit({ e: 'cakeShared', id: a.id, item: c.item, a: ctx.pid, b: partner, hearts: c.hearts, by: ctx.pid });
     feedAdd(tx, ctx, { k: 'cake', a: ctx.pid, b: partner, item: c.item });
+  },
+};
+
+/** Why `pid` cannot stargaze on bench `id` at `now`, or null (the client's bench menu asks this too). */
+export function stargazeCode(state, pid, id, now) {
+  if (!seatsOf(state, id)) return ERR.BAD_ARGS;
+  const bench = state.farm.coop.bench;
+  if (!bench[pid] || bench[pid].id !== id || !seatedWith(state, pid, id).length) return ERR.NOT_READY;
+  return capUsed(state, pid, 'stargaze', dayOf(state, now)) >= COOP.stargaze.perDay ? ERR.ALREADY_DONE : null;
+}
+
+export const stargaze = {
+  schema: { id: V.objId },
+  check(state, a, ctx) {
+    return stargazeCode(state, ctx.pid, a.id, ctx.now);
+  },
+  apply(tx, a, ctx) {
+    const c = COOP.stargaze;
+    const partner = seatedWith(tx.state, ctx.pid, a.id)[0];
+    const day = dayOf(tx.state, ctx.now);
+    for (const pid of [ctx.pid, partner]) {
+      capTake(tx, pid, 'stargaze', c.perDay, day, 1);
+      if (c.hearts > 0) { addHearts(tx, pid, c.hearts); tx.emit({ e: 'hearts', pid, n: c.hearts, why: 'stargaze' }); }
+    }
+    tx.emit({ e: 'stargazed', id: a.id, a: ctx.pid, b: partner, hearts: c.hearts, by: ctx.pid });
+    feedAdd(tx, ctx, { k: 'stars', a: ctx.pid, b: partner });
+  },
+};
+
+export const moment = {
+  schema: { kind: V.oneOf(...COOP.moments.kinds) },
+  check(state, a, ctx) {
+    return othersOf(state, ctx.pid).length ? null : ERR.NOT_READY;
+  },
+  apply(tx, a, ctx) {
+    const m = COOP.moments;
+    const j = tx.get(['farm', 'coop', 'moment']);
+    const near = j && avatarDist10(ctx, j.by) <= m.radius * 10;
+    if (j && j.by !== ctx.pid && j.k === a.kind && hasPlayer(tx.state, j.by) && ctx.now - j.at <= m.windowMs && near) {
+      // the partner answered in time, side by side: the moment happens (two tabs of one player are one pid)
+      tx.set(['farm', 'coop', 'moment'], null);
+      const day = dayOf(tx.state, ctx.now);
+      let hearts = 0;
+      for (const pid of [j.by, ctx.pid]) {
+        const k = capTake(tx, pid, a.kind, m.perDay, day, 1) > 0 ? m.hearts : 0;
+        if (k > 0) { addHearts(tx, pid, k); hearts = k; tx.emit({ e: 'hearts', pid, n: k, why: a.kind }); }
+      }
+      tx.emit({ e: 'moment', kind: a.kind, a: j.by, b: ctx.pid, hearts, by: ctx.pid });
+      if (hearts > 0) feedAdd(tx, ctx, { k: 'moment', m: a.kind, a: j.by, b: ctx.pid });
+    } else {
+      tx.set(['farm', 'coop', 'moment'], { by: ctx.pid, at: ctx.now, k: a.kind });
+      tx.emit({ e: 'momentWait', kind: a.kind, by: ctx.pid });
+    }
   },
 };
 

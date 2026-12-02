@@ -30,6 +30,10 @@ export const EMOTE_INFO = Object.freeze({
   cheer: emoteRow('cheer', '🎉', 'star'),
   high_five: emoteRow('high_five', '✋', null),
   dance: emoteRow('dance', '💃', 'wow'),
+  // the sweet moments (owner request 2026-12-02): both choose the same one, side by side, and do it together
+  hug: emoteRow('hug', '🤗', 'hug'),
+  kiss: emoteRow('kiss', '😘', 'kiss'),
+  slow_dance: emoteRow('slow_dance', '💞', 'heart'),
 });
 
 const PING_GAP_MS = 1000;
@@ -386,6 +390,7 @@ export function createSocial(S) {
       send({ t: MSG.EMOTE, id });
       showEmote(store.pid, id);
       if (id === 'high_five' && ACTIONS.highFive) controller.do('highFive', {});
+      if (['hug', 'kiss', 'slow_dance'].includes(id) && ACTIONS.moment) controller.do('moment', { kind: id });
     }
     S.tutorial?.did('ping');
   }
@@ -418,7 +423,7 @@ export function createSocial(S) {
       const [emoji, label] = EMOTE_INFO[id] || ['★', id];
       const b = h('button', {
         type: 'button', role: 'menuitem', 'aria-label': label,
-        style: { left: `${118 + Math.cos(a) * 82}px`, top: `${118 + Math.sin(a) * 82}px` },
+        style: { left: `${118 + Math.cos(a) * 92}px`, top: `${118 + Math.sin(a) * 92}px` },
         on: {
           click: () => { emote(id); closeWheel(); },
           pointerenter: () => { hub.textContent = label; },
@@ -433,7 +438,7 @@ export function createSocial(S) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWheel(); emoteBtn.focus(); }
       else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-      else if (/^[1-8]$/.test(e.key)) { e.preventDefault(); items[Number(e.key) - 1].click(); }
+      else if (/^[1-9]$/.test(e.key) && items[Number(e.key) - 1]) { e.preventDefault(); items[Number(e.key) - 1].click(); }
     });
     document.body.append(wheel);
     emoteBtn.setAttribute('aria-expanded', 'true');
