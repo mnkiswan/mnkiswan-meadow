@@ -184,7 +184,7 @@ const REPEAT_PLACE = new Set(['plot', 'decor']);       // kinds that stay in bui
 const ANIMAL_VERBS = new Set(['tend', 'collect', 'pet', 'bottle']);
 /** protocol EMOTES -> the avatars view's emote kinds (render-life avatars-view EMOTES). */
 export const EMOTE_VIEW = Object.freeze({ wave: 'wave', heart: 'heart', laugh: 'laugh', thumbs_up: 'thumbs', come_here: 'come',
-  cheer: 'cheer', high_five: 'star', dance: 'dance', hug: 'hug', kiss: 'kiss', slow_dance: 'heart' });
+  cheer: 'cheer', high_five: 'star', dance: 'dance', hug: 'invite', kiss: 'invite', slow_dance: 'invite' });
 
 const session = {
   get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } },
@@ -1827,7 +1827,7 @@ export function createController({
     if (!pid) { toast(i18n.t('game.moment.alone'), { kind: 'love' }); return false; }
     if (COOP.moments.kinds.includes(kind)) {
       if (EMOTES.includes(kind)) return emote(kind);
-      viewSocial('emote', me(), kind === 'smooch' ? 'smooch' : kind === 'hold_hands' ? 'hands' : kind === 'massage' ? 'massage' : 'heart');
+      viewSocial('emote', me(), 'invite');                  // the arms open: body language, no bubble
       audio?.play('emote');
       momentPress(kind);
       return true;

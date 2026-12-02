@@ -8,9 +8,111 @@ const WORK = {
 export const GESTURE_TIME = {
   work: .75, wave: 1.4, highFive: .85, heart: 1.25, cheer: 1.3,
   laugh: 1.2, dance: 2.1, come: 1.25, thumbs: 1.1, wow: 1.0, sleepy: 1.65, star: 1.0, talk: 1.65, hug: 2.8, kiss: 2.35, waltz: 4.5,
+  // the couple moments (2026-12-03): real body animation, no emoji. smooch = a kiss on the lips; slowDance = a long,
+  // close waltz; massage (the giver, standing behind) / relax (the one massaged); cuddle (seated, leaning into the
+  // partner: extra.side); stargaze (seated, looking up, pointing); eat (a forkful of cake); yawn (goodnight)
+  smooch: 3.2, slowDance: 7.5, massage: 4.2, relax: 4.2, cuddle: 4.5, stargaze: 4.0, eat: 2.6, yawn: 2.2,
 };
 
-export function castMotion(time, speed, gesture, age = 0, tool, stance, still = false) {
+/** Blend limb direction `v` toward `to` by `k` (0..1), in place. */
+function mix(v, to, k) {
+  for (let i = 0; i < 3; i++) v[i] += (to[i] - v[i]) * k;
+}
+
+export function castMotion(time, speed, gesture, age = 0, tool, stance, still = false, extra = null) {
+  const pose = basePose(time, speed, gesture, age, tool, stance, still);
+  return romance(pose, time, gesture, age, stance, still, extra);
+}
+
+/**
+ * The couple moments over the base pose (2026-12-03). Directions are in the character's frame (+Y up, +Z forward, +X
+ * the character's left). `extra.side` (+1: the partner is on my left, -1: on my right) aims a cuddle; `extra.hold`
+ * ({ x, z }, a unit vector to the partner in my frame) joins the near hand with theirs while the two hold hands.
+ */
+function romance(pose, time, gesture, age, stance, still, extra) {
+  const duration = GESTURE_TIME[gesture];
+  const progress = duration ? Math.min(1, Math.max(0, age / duration)) : 1;
+  // a slow ease in and out: the moment holds in the middle instead of peaking once
+  const beat = still || !duration || progress >= 1 ? 0 : Math.min(1, Math.sin(Math.PI * progress) * 1.8);
+  const L = pose.limbs;
+  const side = extra && (extra.side === 1 || extra.side === -1) ? extra.side : 1;
+  if (beat > 0) {
+    switch (gesture) {
+      case 'smooch': {
+        // arms round the partner's waist, up on tiptoe, leaning in, the head tilted for the kiss
+        mix(L[0], [.2, -.25, .95], beat); mix(L[1], [-.85, .05, .5], beat);
+        mix(L[2], [-.2, -.25, .95], beat); mix(L[3], [.85, .05, .5], beat);
+        pose.lean += beat * .24; pose.nod += beat * .22; pose.sway += beat * .16; pose.lift += beat * .03;
+        break;
+      }
+      case 'slowDance': {
+        // close together, swaying: the left hand on the partner's shoulder, the right one round their back
+        const sway = Math.sin(age * 2.2);
+        mix(L[0], [.15, .35, .9], beat); mix(L[1], [-.35, .55, .75], beat);
+        mix(L[2], [-.25, -.2, .95], beat); mix(L[3], [.9, .1, .4], beat);
+        mix(L[4], [.04 + sway * .06, -1, sway * .12], beat); mix(L[6], [-.04 + sway * .06, -1, -sway * .12], beat);
+        pose.sway += beat * sway * .1; pose.lean += beat * .06; pose.nod += beat * .1; pose.lift += beat * Math.abs(sway) * .02;
+        break;
+      }
+      case 'massage': {
+        // standing behind the partner: both hands forward on their shoulders, kneading
+        const knead = Math.sin(age * 9);
+        mix(L[0], [.32, -.2, .9], beat); mix(L[1], [-.2 + knead * .12, -.55, .8], beat);
+        mix(L[2], [-.32, -.2, .9], beat); mix(L[3], [.2 - knead * .12, -.55, .8], beat);
+        pose.lean += beat * .12; pose.nod += beat * .12;
+        break;
+      }
+      case 'relax': {
+        // the one massaged: shoulders down, head rolling gently, eyes half closed
+        mix(L[0], [.12, -1, .02], beat); mix(L[2], [-.12, -1, .02], beat);
+        pose.nod += beat * (.22 + Math.sin(age * 1.6) * .06); pose.sway += beat * Math.sin(age * 1.3) * .12; pose.lift -= beat * .02;
+        break;
+      }
+      case 'cuddle': {
+        // seated: lean into the partner, the near arm round their shoulders, the head on theirs
+        const near = side > 0 ? 0 : 2;
+        const nearFore = near + 1;
+        mix(L[near], [side * .95, .35, -.05], beat); mix(L[nearFore], [-side * .35, -.2, -.6], beat);
+        pose.sway += beat * side * .26; pose.nod += beat * .1;
+        break;
+      }
+      case 'stargaze': {
+        // seated: head back, one hand pointing up at the stars
+        mix(L[2], [-.25, .95, .35], beat); mix(L[3], [-.1, 1, .35], beat);
+        pose.nod -= beat * .42; pose.lean -= beat * .1;
+        break;
+      }
+      case 'eat': {
+        // a forkful of cake to the mouth, twice
+        const bite = Math.abs(Math.sin(age * Math.PI * 1.6));
+        mix(L[2], [-.3, -.45, .7], beat); mix(L[3], [.35, .55 * bite + .2, .6], beat);
+        mix(L[0], [.25, -.5, .75], beat); mix(L[1], [-.6, -.1, .6], beat);
+        pose.nod += beat * (.12 + bite * .06);
+        break;
+      }
+      case 'yawn': {
+        // a long stretch and a yawn before bed
+        mix(L[0], [.35, .95, -.05], beat); mix(L[1], [-.2, 1, -.1], beat);
+        mix(L[2], [-.35, .95, -.05], beat); mix(L[3], [.2, 1, -.1], beat);
+        pose.nod -= beat * .3; pose.lift += beat * .03;
+        break;
+      }
+      default:
+    }
+  }
+  // holding hands: the near arm reaches down and out to the partner's hand (only while the two walk close)
+  const h = extra && extra.hold;
+  if (!still && h && Number.isFinite(h.x) && Number.isFinite(h.z)) {
+    const left = h.x >= 0;
+    const up = left ? 0 : 2;
+    const sx = left ? 1 : -1;
+    mix(L[up], [sx * .62, -.76, Math.max(-.1, h.z * .35) + .08], .9);
+    mix(L[up + 1], [sx * .78, -.55, Math.max(-.1, h.z * .45) + .12], .9);
+  }
+  return pose;
+}
+
+function basePose(time, speed, gesture, age = 0, tool, stance, still = false) {
   const gait = still || stance ? 0 : Math.min(1, Math.max(0, speed) / 3);
   const step = Math.sin(time * 10) * gait;
   const breath = still ? 0 : Math.sin(time * 2.5);

@@ -31,9 +31,10 @@ export const EMOTE_INFO = Object.freeze({
   high_five: emoteRow('high_five', '✋', null),
   dance: emoteRow('dance', '💃', 'wow'),
   // the sweet moments (owner request 2026-12-02): both choose the same one, side by side, and do it together
-  hug: emoteRow('hug', '🤗', 'hug'),
-  kiss: emoteRow('kiss', '😘', 'kiss'),
-  slow_dance: emoteRow('slow_dance', '💞', 'heart'),
+  // the partner's farmer opens their arms (avatars-view 'invite'); the moment itself is body animation
+  hug: emoteRow('hug', '🤗', 'invite'),
+  kiss: emoteRow('kiss', '😘', 'invite'),
+  slow_dance: emoteRow('slow_dance', '💞', 'invite'),
 });
 
 const PING_GAP_MS = 1000;

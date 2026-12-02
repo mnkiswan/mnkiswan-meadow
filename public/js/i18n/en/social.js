@@ -79,7 +79,7 @@ export default {
   'social.romance.date.hint': 'At the farmhouse: one dish from the Barn, +2 ♥',
   'social.romance.goodnight': 'Goodnight together',
   'social.romance.goodnight.hint': 'Go to bed together: well rested, +10% XP for 30 min',
-  'social.romance.fade.goodnight': 'Goodnight, {name} 💤',
+  'social.romance.fade.goodnight': 'Goodnight, {name}',
   'social.romance.fade.goodnight.sub': 'Well rested together: +10% XP for 30 minutes',
   'social.romance.fade.date': 'A candlelit dinner with {name}',
   'social.romance.fade.date.sub': '{dish}, soft music and the two of you',

@@ -679,6 +679,8 @@ export function createAvatarsView(layers, overlay, toScreen) {
   function emote(pid, kind) {
     if (Object.hasOwn(EMOTE_ALIAS, kind)) kind = EMOTE_ALIAS[kind];
     const a = av.get(pid);
+    // a couple-moment invitation (2026-12-03): body language, no bubble: the arms open and make a heart
+    if (kind === 'invite') { if (a) a.castGesture = { kind: 'heart', at: clock }; return; }
     if (!a || typeof kind !== 'string' || !Object.hasOwn(EMOTE_SVG, kind)) return;
     a.bubble.classList.remove('companion-wisdom');
     a.bubble.innerHTML = `<svg viewBox="0 0 48 48" width="40" height="40" style="margin:4px">${EMOTE_SVG[kind]}</svg>`;
@@ -796,48 +798,97 @@ export function createAvatarsView(layers, overlay, toScreen) {
     }
   }
 
-  let handsEl = null;
-  function updateHands() {
-    const h = lastState?.farm?.coop?.hands;
-    const a = h ? av.get(h.a) : null;
-    const b = h ? av.get(h.b) : null;
-    const on = Boolean(h && a && b && a.root.visible && b.root.visible && (typeof now === 'function' ? now() : Date.now()) < h.until
-      && Math.hypot(a.root.position.x - b.root.position.x, a.root.position.z - b.root.position.z) / TILE_M <= 3);
-    if (!on) { if (handsEl && handsEl.style.display !== 'none') handsEl.style.display = 'none'; return 0; }
-    if (!handsEl) {
-      handsEl = document.createElement('div');
-      handsEl.className = 'hands-link';
-      handsEl.setAttribute('aria-hidden', 'true');
-      handsEl.textContent = '💞';
-      handsEl.style.cssText = 'position:absolute;left:0;top:0;font-size:22px;pointer-events:none;will-change:transform;filter:drop-shadow(0 1px 2px rgba(80,20,40,.5))';
-      overlay.appendChild(handsEl);
-    }
-    const mx = (a.root.position.x + b.root.position.x) / 2 / TILE_M;
-    const mz = (a.root.position.z + b.root.position.z) / 2 / TILE_M;
-    const s = toScreen(mx, mz, 0.95);
-    if (!s.visible) { handsEl.style.display = 'none'; return 0; }
-    handsEl.style.display = 'block';
-    handsEl.style.transform = `translate3d(${Math.round(s.x)}px, ${Math.round(s.y)}px, 0) translate(-50%, -50%)`;
-    return 1;
-  }
+  // ---- couple moments as body animation (2026-12-03: "proper animation, not text icons") -------------------------
+  // The two step together on THIS screen (a cosmetic offset from their true positions, blended in and out), face each
+  // other (or, for a massage, one stands behind the other), and both play the moment's body pose (cast-motion.js). Their
+  // true positions never change, so nothing desyncs; walking away ends the moment early.
+  /** kind -> [gesture of a, gesture of b, distance apart (m), arrangement] ('face' | 'behind' | 'seat' | 'spot') */
+  const PAIR = {
+    hug: ['hug', 'hug', .36, 'face'], kiss: ['kiss', 'kiss', .36, 'face'], smooch: ['smooch', 'smooch', .32, 'face'],
+    slow_dance: ['slowDance', 'slowDance', .5, 'face'], massage: ['massage', 'relax', .42, 'behind'],
+    cuddle: ['cuddle', 'cuddle', 0, 'seat'], stargaze: ['stargaze', 'stargaze', 0, 'seat'], cake: ['eat', 'eat', 0, 'seat'],
+    hold_hands: ['hug', 'hug', .55, 'face'], goodnight: ['yawn', 'yawn', .8, 'face'], date: ['smooch', 'smooch', .32, 'face'],
+  };
+  let pair = null;
 
-  /** A sweet moment (owner request 2026-12-02): face each other, a bubble each, hearts rising between the two. */
   function together(pa, pb, kind) {
     const a = av.get(pa);
     const b = pb ? av.get(pb) : null;
-    if (!a) return;
-    const BUBBLE = { slow_dance: 'dance', kiss: 'kiss', smooch: 'smooch', hold_hands: 'hands', massage: 'massage', cuddle: 'hug' };
-    const bubble = BUBBLE[kind] ?? 'hug';
-    emote(pa, bubble);
-    if (b) setTimeout(() => emote(pb, kind === 'kiss' || kind === 'massage' ? 'heart' : bubble), 250);
-    if (b && a.pose && b.pose) {
-      a.faceTo = Math.atan2(b.pose.x - a.pose.x, b.pose.z - a.pose.z);
-      b.faceTo = Math.atan2(a.pose.x - b.pose.x, a.pose.z - b.pose.z);
-      if (fx) {
-        const mx = ((a.pose.x + b.pose.x) / 2) * TILE_M; const mz = ((a.pose.z + b.pose.z) / 2) * TILE_M;
-        setTimeout(() => fx.play({ e: 'momentHearts', kind }, new THREE.Vector3(mx, 0, mz)), 250);
-      }
+    const spec = PAIR[kind];
+    if (!a || !spec) return;
+    const [ga, gb, gap, how] = spec;
+    const dur = Math.max(GESTURE_TIME[ga] ?? 2, GESTURE_TIME[gb] ?? 2);
+    if (motion === 'still' || !b || !a.pose || !b.pose) {
+      a.castGesture = { kind: ga, at: clock, side: 1 };
+      if (b) b.castGesture = { kind: gb, at: clock, side: -1 };
+      return;
     }
+    // which side of me the partner sits on (+1 left), in each farmer's own frame
+    const sideOf = (me, other) => {
+      const f = me.facing ?? 0;
+      const dx = other.root.position.x - me.root.position.x; const dz = other.root.position.z - me.root.position.z;
+      return (dx * Math.cos(f) - dz * Math.sin(f)) >= 0 ? 1 : -1;
+    };
+    a.castGesture = { kind: ga, at: clock + .35, side: sideOf(a, b) };
+    b.castGesture = { kind: gb, at: clock + .35, side: sideOf(b, a) };
+    if (how === 'seat') { pair = null; heartsAt(a, b, kind, .6); return; }
+    const ax = a.pose.x * TILE_M; const az = a.pose.z * TILE_M; const bx = b.pose.x * TILE_M; const bz = b.pose.z * TILE_M;
+    let ang = Math.atan2(bx - ax, bz - az);
+    if (!Number.isFinite(ang)) ang = 0;
+    pair = { a, b, kind, how, gap, t0: clock, t1: clock + .35 + dur + .2, mid: { x: (ax + bx) / 2, z: (az + bz) / 2 }, ang,
+      from: { a: { x: a.pose.x, z: a.pose.z }, b: { x: b.pose.x, z: b.pose.z } }, spin: kind === 'slow_dance' ? .55 : 0 };
+    heartsAt(a, b, kind, .5);
+  }
+
+  function heartsAt(a, b, kind, delay) {
+    if (!fx || motion === 'still') return;
+    setTimeout(() => {
+      const mx = (a.root.position.x + b.root.position.x) / 2; const mz = (a.root.position.z + b.root.position.z) / 2;
+      fx.play({ e: 'momentHearts', kind }, new THREE.Vector3(mx, 0, mz));
+    }, delay * 1000);
+  }
+
+  /** Where a farmer is drawn during a couple moment: { x, z, face, w } (metres, w = the blend 0..1), or null. */
+  function pairPlace(a) {
+    const p = pair;
+    if (!p || (a !== p.a && a !== p.b)) return null;
+    // walking off (more than a tile from where the moment began) ends it
+    for (const [k, x] of [['a', p.a], ['b', p.b]]) {
+      if (!x.pose || Math.hypot(x.pose.x - p.from[k].x, x.pose.z - p.from[k].z) > 1.2) { endPair(); return null; }
+    }
+    if (clock >= p.t1) { endPair(); return null; }
+    const ease = (v) => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c); };
+    const w = ease((clock - p.t0) / .4) * ease((p.t1 - clock) / .5);
+    const ang = p.ang + p.spin * Math.max(0, clock - p.t0 - .35);
+    const ux = Math.sin(ang); const uz = Math.cos(ang);
+    const first = a === p.a;
+    if (p.how === 'behind') {
+      // the giver (a) stands behind the one massaged (b); both face the same way, b looking away from a
+      const x = p.mid.x + (first ? -ux : ux) * p.gap / 2; const z = p.mid.z + (first ? -uz : uz) * p.gap / 2;
+      return { x, z, face: ang, w };
+    }
+    const sgn = first ? -1 : 1;
+    return { x: p.mid.x + sgn * ux * p.gap / 2, z: p.mid.z + sgn * uz * p.gap / 2, face: first ? ang : ang + Math.PI, w };
+  }
+
+  function endPair() {
+    const p = pair;
+    pair = null;
+    if (!p) return;
+    for (const x of [p.a, p.b]) if (x.castGesture && clock - x.castGesture.at < 0) x.castGesture = null;
+  }
+
+  /** The near hand reaching for the partner's while the two hold hands (farm.coop.hands): a unit vector in my frame. */
+  function holdOf(a) {
+    const h = lastState?.farm?.coop?.hands;
+    if (!h || (h.a !== a.pid && h.b !== a.pid) || now() >= h.until || a.seat || a.riding || a.fish) return null;
+    const o = av.get(h.a === a.pid ? h.b : h.a);
+    if (!o || !o.root.visible || !a.root.visible) return null;
+    const dx = o.root.position.x - a.root.position.x; const dz = o.root.position.z - a.root.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 2.4 || d < .05) return null;
+    const f = a.facing ?? 0;
+    return { x: (dx * Math.cos(f) - dz * Math.sin(f)) / d, z: (dx * Math.sin(f) + dz * Math.cos(f)) / d };
   }
 
   // -------------------------------------------------------------------------------------------------
@@ -1677,7 +1728,10 @@ export function createAvatarsView(layers, overlay, toScreen) {
       if (a.sitK !== sitGoal) { a.sitK = sitGoal > a.sitK ? Math.min(1, a.sitK + dt / 0.2) : Math.max(0, a.sitK - dt / 0.2); want = Math.max(want, 2); }
       const seat = a.seat || a.lastSeat;
       const sk = seat ? a.sitK : 0;
-      const tx = sk > 0 ? seat.x : a.pose.x * TILE_M; const tz = sk > 0 ? seat.z : a.pose.z * TILE_M;
+      let tx = sk > 0 ? seat.x : a.pose.x * TILE_M; let tz = sk > 0 ? seat.z : a.pose.z * TILE_M;
+      // a couple moment: drawn stepped in to the partner (pairPlace), blended in and out
+      const pp = sk > 0 ? null : pairPlace(a);
+      if (pp) { tx += (pp.x - tx) * pp.w; tz += (pp.z - tz) * pp.w; }
       const prevX = a.root.position.x; const prevZ = a.root.position.z;
       a.root.position.set(tx, 0, tz);
       const moved = Math.hypot(tx - prevX, tz - prevZ);
@@ -1690,6 +1744,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
       if (a.pending && a.speed < 0.3) face = Math.atan2(a.pending.x + 0.5 - a.pose.x, a.pending.z + 0.5 - a.pose.z);
       if (a.companionFace !== undefined) face = a.companionFace;
       if (sk > 0) face = seat.face;
+      if (pp && pp.w > .05) face = pp.face;
       a.facing += angleDelta(a.facing, face) * Math.min(1, dt * 12);
       a.root.rotation.y = a.facing;
       // Golden Hour: the halo warms to gold and pulses; hearts and glints rise round the farmer (ambient particles)
@@ -1729,10 +1784,12 @@ export function createAvatarsView(layers, overlay, toScreen) {
           const gesture = a.castGesture;
           const age = gesture ? clock - gesture.at : 0;
           if (gesture && age >= GESTURE_TIME[gesture.kind]) a.castGesture = null;
+          const hold = holdOf(a);
           a.rig.cast.update({
-            time: clock, speed: a.speed, gesture: a.castGesture?.kind, age, tool: a.tool,
+            time: clock, speed: a.speed, gesture: age >= 0 ? a.castGesture?.kind : null, age: Math.max(0, age), tool: a.tool,
             stance: a.fish ? 'fish' : a.riding ? 'ride' : sk > 0 ? 'seat' : null,
             still: motion === 'still',
+            extra: hold || a.castGesture?.side ? { hold, side: a.castGesture?.side } : null,
           });
           const toolObject = a.rig.toolObj;
           if (toolObject && a.rig.cast.hand && a.rig.toolGrip) {
@@ -1786,8 +1843,9 @@ export function createAvatarsView(layers, overlay, toScreen) {
         want = Math.max(want, 1);
       }
     }
-    // holding hands (farm.coop.hands, 2026-12-03): a small heart joins the two at hand height while they walk together
-    want = Math.max(want, updateHands());
+    // holding hands (farm.coop.hands): the arms do it (cast-motion extra.hold); keep drawing while it lasts
+    if (lastState?.farm?.coop?.hands && now() < lastState.farm.coop.hands.until) want = Math.max(want, 1);
+    if (pair) want = Math.max(want, WANT.MOVING);
     for (const p of pets.values()) want = Math.max(want, updatePet(p, dt, t));
     // pings: bounce at 120 BPM, fade out; off-screen pings get an arrow on the screen edge
     for (let i = pings.length - 1; i >= 0; i--) {
@@ -1940,19 +1998,11 @@ export function createAvatarsView(layers, overlay, toScreen) {
       // a sweet moment (hug / kiss / slow dance): the two turn to each other, a bubble each, hearts between them
       if (ev && ev.e === 'moment') { together(ev.a, ev.b, ev.kind); return; }
       // goodnight / a candlelit date: a heart bubble each (the screen fades to black, ui/romance.js)
-      if (ev && ev.e === 'homeMoment') { emote(ev.a, ev.kind === 'date' ? 'heart' : 'sleepy'); if (ev.b) emote(ev.b, 'heart'); return; }
+      if (ev && ev.e === 'homeMoment') { together(ev.a, ev.b, ev.kind); return; }
       // stargazing from the bench: a star bubble each (the stars themselves are the fx recipe at the bench)
-      if (ev && ev.e === 'stargazed') {
-        emote(ev.a, 'star');
-        if (ev.b) setTimeout(() => emote(ev.b, 'star'), 300);
-        return;
-      }
+      if (ev && ev.e === 'stargazed') { together(ev.a, ev.b, 'stargaze'); return; }
       // a Sweetheart Cake shared on the bench: each of the two gets a slice (a cake bubble), the second a beat later
-      if (ev && ev.e === 'cakeShared') {
-        emote(ev.a, 'cake');
-        if (ev.b) setTimeout(() => emote(ev.b, 'cake'), 250);
-        return;
-      }
+      if (ev && ev.e === 'cakeShared') { together(ev.a, ev.b, 'cake'); return; }
       // a new look: a sparkle round the farmer (the look itself arrives with the players topic: dressLook)
       if (ev && ev.e === 'avatarChanged') {
         const a = av.get(ev.pid);
