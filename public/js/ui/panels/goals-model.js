@@ -377,6 +377,7 @@ export function feedText(row, state = null, me = null) {
     case 'note': return L('feed.j.note');
     case 'golden': return L('feed.j.golden');
     case 'hf': return L('feed.j.hf');
+    case 'cake': return L('feed.j.cake');
     case 'gift': return L('feed.j.gift', { day: row.day });
     case 'chest': return L(['meter', 'almanac', 'challenge', 'together'].includes(row.what) ? `feed.j.chest.${row.what}` : 'feed.j.chest');
     // QA r4 F4-03: a rename names both names (features' rules put `was` on the row; an old row has none)

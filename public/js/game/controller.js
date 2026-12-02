@@ -884,7 +884,7 @@ export function createController({
   /** Working anywhere else stands me up from a Golden Hour bench (the avatar walks off to work). */
   function leaveSeat(verb) {
     if (verb !== 'fish') leaveDock(verb);
-    if (verb === 'sit' || verb === 'stand') return;
+    if (verb === 'sit' || verb === 'stand' || verb === 'cake') return;   // the cake is eaten sitting down
     const bench = store.state?.farm.coop?.bench;
     if (!bench || !bench[me()]) return;
     const r = resolve(store, 'stand', null, {});

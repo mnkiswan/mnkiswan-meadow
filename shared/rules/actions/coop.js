@@ -6,6 +6,9 @@
 //                             tiles, ctx.ext.near); two players on one bench for COOP.goldenHour.seatMs start
 //                             Golden Hour (system action `_golden`, system.js)
 //   stand     {}              get up (also `_seen` when the player's last socket closes)
+//   shareCake { id }          both farmers seated on bench `id`: either one shares a Sweetheart Cake from the Barn
+//                             (COOP.cake.item) and they eat it together: +COOP.cake.hearts Hearts each, once a farm
+//                             day per farmer (owner request 2026-12-02)
 //   highFive  {}              both press within COOP.highFive.windowMs with avatars within radius tiles: a Spark
 //                             (+10 % personal XP for 10 min) for both, 30-min cooldown, +1 Heart each (first 3 a day)
 //   keepsake  { item, to?, note? }  once a day per giver: one farm-produced good from the Barn, WRAPPED: release 1.0
@@ -25,7 +28,7 @@ import { V, confirmed } from '../schema.js';
 import { COOP, FEED, decorOf, defOf, itemOf, isLive } from '../../content/index.js';
 import { available, consume } from '../economy.js';
 import { dayOf, capTake, capUsed, othersOf, hasPlayer, avatarDist10, addHearts } from '../coop.js';
-import { feedRow, renamedMine } from '../feed.js';
+import { feedAdd, feedRow, renamedMine } from '../feed.js';
 import { canFit, spawnAt, footprint, objTiles, sizeOf, inLand } from '../grid.js';
 import { sortedKeys } from '../order.js';
 
@@ -72,6 +75,48 @@ export const stand = {
     const id = tx.get(['farm', 'coop', 'bench', ctx.pid]).id;
     tx.del(['farm', 'coop', 'bench', ctx.pid]);
     tx.emit({ e: 'stood', pid: ctx.pid, id });
+  },
+};
+
+/** The other farmers seated on bench `id` (sorted), never `pid`. */
+const seatedWith = (state, pid, id) => {
+  const bench = state.farm.coop.bench;
+  return Object.keys(bench).sort().filter((p) => p !== pid && bench[p] && bench[p].id === id && hasPlayer(state, p));
+};
+
+/**
+ * Why `pid` cannot share a Sweetheart Cake on bench `id` at `now`, or null when they can (the client's bench menu asks
+ * this too, so the option only shows when it would work). Kept goods (Keep N) are a soft RESERVED, like a keepsake.
+ */
+export function cakeCode(state, pid, id, now, a = {}) {
+  if (!seatsOf(state, id)) return ERR.BAD_ARGS;
+  const bench = state.farm.coop.bench;
+  if (!bench[pid] || bench[pid].id !== id) return ERR.NOT_READY;
+  if (!seatedWith(state, pid, id).length) return ERR.NOT_READY;
+  if (capUsed(state, pid, 'cake', dayOf(state, now)) >= COOP.cake.perDay) return ERR.ALREADY_DONE;
+  const item = COOP.cake.item;
+  const have = available(state, item);
+  if (have < 1) return ERR.NO_ITEMS;
+  if (have - 1 < keptN(state, item) && !confirmed(a, ERR.RESERVED)) return ERR.RESERVED;
+  return null;
+}
+
+export const shareCake = {
+  schema: { id: V.objId },
+  check(state, a, ctx) {
+    return cakeCode(state, ctx.pid, a.id, ctx.now, a);
+  },
+  apply(tx, a, ctx) {
+    const c = COOP.cake;
+    const partner = seatedWith(tx.state, ctx.pid, a.id)[0];
+    consume(tx, c.item, 1);
+    const day = dayOf(tx.state, ctx.now);
+    for (const pid of [ctx.pid, partner]) {
+      capTake(tx, pid, 'cake', c.perDay, day, 1);
+      if (c.hearts > 0) { addHearts(tx, pid, c.hearts); tx.emit({ e: 'hearts', pid, n: c.hearts, why: 'cake' }); }
+    }
+    tx.emit({ e: 'cakeShared', id: a.id, item: c.item, a: ctx.pid, b: partner, hearts: c.hearts, by: ctx.pid });
+    feedAdd(tx, ctx, { k: 'cake', a: ctx.pid, b: partner, item: c.item });
   },
 };
 

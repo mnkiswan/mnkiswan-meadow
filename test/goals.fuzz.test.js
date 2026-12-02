@@ -44,6 +44,7 @@ function randomGoalsAction(rnd, s, bench, hen) {
     case 'sit': return [type, { id: bench }];
     case 'stand': return [type, {}];
     case 'highFive': return [type, {}];
+    case 'shareCake': return [type, rnd() < 0.5 ? { id: bench } : { id: bench, confirm: ['RESERVED'] }];
     case 'keepsake': return [type, rnd() < 0.5 ? { item: 'wheat', ...(rnd() < 0.5 ? { note: 'for you' } : {}) }
       : { item: 'egg', confirm: ['RESERVED'] }];
     case 'thank': {
@@ -93,7 +94,7 @@ test('every goals action decides the same whatever the key order; the state stay
     for (let i = 0; i < 150; i++) {
       now += Math.floor(rnd() * 6 * MIN);
       runDue(s, now);
-      if (rnd() < 0.15) give(s, ['wheat', 'egg', 'carrot', 'corn'][Math.floor(rnd() * 4)], 1 + Math.floor(rnd() * 10));
+      if (rnd() < 0.15) give(s, ['wheat', 'egg', 'carrot', 'corn', 'sweetheart_cake'][Math.floor(rnd() * 5)], 1 + Math.floor(rnd() * 10));
       const [type, args] = randomGoalsAction(rnd, s, bench, hen);
       const pid = rnd() < 0.5 ? 'p1' : 'p2';
       const other = pid === 'p1' ? 'p2' : 'p1';

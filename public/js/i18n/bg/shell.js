@@ -68,6 +68,7 @@ export default {
   'shell.hearts.tend': '{name} се погрижи за посевите ти',
   'shell.hearts.highFive': 'Дай пет!',
   'shell.hearts.keepsake': 'Спомен от {name}',
+  'shell.hearts.cake': 'Торта за влюбени с {name}',
   'shell.highFiveWait': '{name} вдига ръка за „дай пет“ ✋ (T)',
 
   'shell.html.canvas': 'Фермата. Натисни леха, за да засадиш или прибереш; Q и E въртят изгледа.',
