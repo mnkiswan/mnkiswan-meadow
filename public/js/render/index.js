@@ -165,6 +165,7 @@ import { WORLD, SEASON_INDEX, cursors, addSway, addFoliageTint } from './world-u
 import { models, LOOK, addShaderPatch, LAMP_N } from './models.js';
 import { initIcons } from './icons.js';
 import { createAvatarsView } from './avatars-view.js';
+import { castDetailFor, setCastDetail } from './cast-skin.js';
 import { createAnimalsView } from './animals-view.js';
 import { createFx } from './fx.js';
 import { createAmbientLife } from './ambient-life.js';
@@ -396,6 +397,7 @@ export const view = {
     });
     call(animals, 'setFx', fx);
     call(avatars, 'setFx', fx);
+    setCastDetail(castDetailFor(tier, profile.kind));
     call(fx, 'setQuality', q0.particles);
     call(life, 'setQuality', q0.life);
     call(frogs, 'setQuality', q0.life);
@@ -1297,6 +1299,7 @@ export const view = {
     const t = QUALITY[q] ? q : (q === 'auto' ? R.tier : 'high');
     R.tier = t;
     R.q = qualityOf(t, R.profile.kind);
+    setCastDetail(castDetailFor(t, R.profile.kind));
     applyTier(R.renderer, R.sun, t, R.profile.kind);
     R.ground.setQuality(R.q.tufts);
     call(R.fx, 'setQuality', R.q.particles);

@@ -745,8 +745,9 @@ export function createInterior({ renderer = null } = {}) {
       if (inNow !== grandmaInside) { grandmaInside = inNow; const g = figures.get('grandma'); if (g) { g.root.visible = inNow; shadowDirty = true; } }
       for (const rec of figures.values()) {
         if (!rec.mixer || !rec.root.visible) continue;
-        rec.mixer.update(dt);
-        rec.cast?.update({ time: now / 1000, still: motion !== 'full' });
+        // a storybook character poses its own bones (cast-skin.js): the hidden farmer under it needs no clips
+        if (rec.cast) rec.cast.update({ time: now / 1000, still: motion !== 'full' });
+        else rec.mixer.update(dt);
       }
       if (shadowDirty && renderer) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
       void now;

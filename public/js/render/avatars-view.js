@@ -879,6 +879,10 @@ export function createAvatarsView(layers, overlay, toScreen) {
     for (const x of [p.a, p.b]) if (x.castGesture && clock - x.castGesture.at < 0) x.castGesture = null;
   }
 
+  /** The hands / piggyback link last drawn, and until when (the clock) its start or end is still being drawn. */
+  let linkWas = '';
+  let linkSettle = 0;
+
   /**
    * A piggyback ride (farm.coop.carry): the rider is drawn on the carrier's back while the two are close (the rider's
    * client walks after the carrier). { role: 'rider' | 'carrier', x?, z?, y?, face? } or null.
@@ -1797,7 +1801,9 @@ export function createAvatarsView(layers, overlay, toScreen) {
           }
         }
         if (a.rig.overlay && clock > a.rig.overlayEnd) { a.rig.overlay.fadeOut(0.18); a.rig.overlay = null; a.faceTo = undefined; }
-        a.rig.mixer.update(motion === 'still' ? 0 : dt);
+        // a storybook character (cast-skin.js) poses its own bones; the hidden farmer under it keeps its clips running
+        // only while a tool hangs from its hand (the tool keeps that hand's orientation)
+        if (!a.rig.cast || a.rig.toolObj) a.rig.mixer.update(motion === 'still' ? 0 : dt);
         sitPose(a, sk, seat);
         if (a.riding) want = Math.max(want, ridePose(a, dt));
         if (a.fish) want = Math.max(want, fishPose(a, dt));
@@ -1866,9 +1872,12 @@ export function createAvatarsView(layers, overlay, toScreen) {
         want = Math.max(want, 1);
       }
     }
-    // holding hands (farm.coop.hands): the arms do it (cast-motion extra.hold); keep drawing while it lasts
-    if (lastState?.farm?.coop?.hands && now() < lastState.farm.coop.hands.until) want = Math.max(want, 1);
-    if (lastState?.farm?.coop?.carry && now() < lastState.farm.coop.carry.until) want = Math.max(want, 1);
+    // holding hands / a piggyback (farm.coop.hands, .carry): the arms and the rider are posed every drawn frame, but a
+    // farmer who moves asks for frames already; standing still, only the moment it starts or ends needs drawing
+    const coop = lastState?.farm?.coop;
+    const linkSig = [coop?.hands, coop?.carry].map((x) => (x && now() < x.until ? `${x.a ?? x.by}:${x.b ?? x.rider}:${x.until}` : '')).join('|');
+    if (linkSig !== linkWas) { linkWas = linkSig; linkSettle = clock + 1; }
+    if (clock < linkSettle) want = Math.max(want, 1);
     if (pair) want = Math.max(want, WANT.MOVING);
     for (const p of pets.values()) want = Math.max(want, updatePet(p, dt, t));
     // pings: bounce at 120 BPM, fade out; off-screen pings get an arrow on the screen edge
