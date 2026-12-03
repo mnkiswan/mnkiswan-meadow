@@ -106,6 +106,8 @@ export default {
   'hud.fert.make': 'Направи тор в компостера',
   'hud.fert.makeHow': 'Направи тор в компостера ({how})',
   // wave 5: a pet's world card (hud.js petTip)
+  'hud.pet.feed': 'Нахрани',
+  'hud.pet.play': 'Поиграйте',
   'hud.pet.asleep': 'Спи 💤 до сутринта',
   'hud.pet.stays': 'Стои си вкъщи при {home:defObj} 🏠',
   'hud.pet.staysAny': 'Стои си вкъщи 🏠',

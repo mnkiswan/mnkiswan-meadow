@@ -146,6 +146,18 @@ export const feedPet = {
   },
 };
 
+/** A repeatable, cosmetic interaction that either farmer can start with either dog. */
+export const playWithDog = {
+  schema: { owner: V.pid },
+  check(state, a) {
+    if (!petsLive(state)) return ERR.LOCKED;
+    return petOf(state, a.owner)?.kind === 'dog' ? null : ERR.NOT_FOUND;
+  },
+  apply(tx, a, ctx) {
+    tx.emit({ e: 'dogPlayed', pid: a.owner, by: ctx.pid });
+  },
+};
+
 /** Players who own a pet (sorted). */
 const owners = (state) => sortedKeys(state.players).filter((pid) => state.players[pid].pet);
 

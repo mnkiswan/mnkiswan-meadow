@@ -106,6 +106,8 @@ export default {
   'hud.fert.make': 'Zrób Nawóz w kompostowniku',
   'hud.fert.makeHow': 'Zrób Nawóz w kompostowniku ({how})',
   // wave 5: a pet's world card (hud.js petTip)
+  'hud.pet.feed': 'Nakarm',
+  'hud.pet.play': 'Pobaw się',
   'hud.pet.asleep': 'Śpi 💤 do rana',
   'hud.pet.stays': 'Zostaje w domu: {home:lc} 🏠',
   'hud.pet.staysAny': 'Zostaje w domu 🏠',

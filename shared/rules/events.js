@@ -133,6 +133,7 @@ export const ECON_EVENTS = Object.freeze({
   petAdopted: 'pid, kind, name, by',
   petFed: 'pid, pet, by  (pid = the owner; pet = its kind; one treat a day)',
   petPetted: 'pid, pet, by',
+  dogPlayed: 'pid, by',
   petTreasure: 'day, pids  (both players petted both pets today: each digs up a second find tomorrow)',
   petFind: 'pid, pet, treasure, find: "seeds" | "items" | "roll", crop?, n?, items?, roll?  (system; roll: true = '
     + 'rules-goals rolls the collections album for `pid`)',

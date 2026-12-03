@@ -225,6 +225,7 @@ export function soundsOf(ev, state) {
     case 'pairCancelled': return [['close']];
     case 'penBorn': return [['hop'], ['find', { gain: 0.6 }], ...animalSound()];
     // list 2, wish 3: the dog told to stay home or to come along: its own woof (a cat's meow), softer for "stay"
+    case 'dogPlayed': return [['woof', { gain: 0.6 }]];
     case 'petStay': return [[ev.kind === 'cat' ? 'meow' : 'woof', { gain: ev.stay === true ? 0.5 : 0.75 }]];
     case 'furnished': return [['furnish']];
     case 'furnishMoved': return [['furnish', { gain: 0.6, rate: 1.1 }]];

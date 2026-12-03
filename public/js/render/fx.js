@@ -1546,7 +1546,7 @@ export function createFx(layer, overlay, toScreenM, { iconRetryMs = 5000 } = {})
   });
 
   // a pet's hearts rise from the pet (avatars-view passes its position); a find also sparkles
-  for (const e of ['petAdopted', 'petFed', 'petPetted', 'petTreasure', 'petFind']) {
+  for (const e of ['petAdopted', 'petFed', 'petPetted', 'dogPlayed', 'petTreasure', 'petFind']) {
     R.set(e, (f, ev, pos) => {
       if (!pos) return;
       f.burst('heart', up(pos, 0.8), { n: e === 'petPetted' || e === 'petAdopted' ? 6 : 4, colors: ['#FF5A7A', '#FF9FB0', '#FF7A9C'], speed: 0.8, up: 1.7,
