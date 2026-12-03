@@ -56,10 +56,12 @@ import { runAction, makeCtx, CELEBRATIONS, ACTIONS } from '../../../shared/rules
 import { MAX_BATCH } from '../../../shared/rules/economy.js';
 import { applyOps } from '../../../shared/rules/tx.js';
 import { resetGrid } from '../../../shared/rules/grid-cache.js';
-import { levelFromXp, levelRow } from '../../../shared/content/index.js';
+import { COOP, levelFromXp, levelRow } from '../../../shared/content/index.js';
 import { MSG, ERR, LIMITS } from '../../../shared/net/protocol.js';
 
 export const ALL = '*';
+
+const confirmedBedroom = (ev) => ev.e === 'homeMoment' && COOP.home.bedroom.includes(ev.kind);
 
 /** Events that only ever play from a confirmed server delta: the rules' closed list (progress.js). */
 export { CELEBRATIONS };
@@ -219,7 +221,7 @@ export class SyncStore {
     else this.send({ t: MSG.ACT, seq, type, args, at: now });
     this.emitChange([r.tx.ops], 'local');
     this.notePending();
-    for (const ev of r.tx.events) if (!CELEBRATIONS.has(ev.e)) this.emit('fx', { ev, by: this.pid, local: true });
+    for (const ev of r.tx.events) if (!CELEBRATIONS.has(ev.e) && !confirmedBedroom(ev)) this.emit('fx', { ev, by: this.pid, local: true });
     return r;
   }
 
@@ -372,7 +374,7 @@ export class SyncStore {
           after.push(() => {
             for (const ev of msg.ev || []) {
               if (CELEBRATIONS.has(ev.e)) this.emit('celebrate', { ev, by: msg.by });
-              else if (msg.cid !== this.cid) this.emit('fx', { ev, by: msg.by, local: false });
+              else if (msg.cid !== this.cid || confirmedBedroom(ev)) this.emit('fx', { ev, by: msg.by, local: false });
             }
             this.emit('delta', msg);
           });

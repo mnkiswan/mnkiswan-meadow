@@ -409,10 +409,17 @@ function wireM2() {
         action: { label: t('common.cancel'), fn: () => controller.interior.cancel() } });
       return;
     }
+    if (r.bedroom) {
+      chip.show('room', { text: t('game.room.bedroom'), icon: 'house', tone: 'home',
+        extra: { label: t('game.room.bedside'), fn: controller.interior.openBedside },
+        action: { label: t('game.room.hall'), fn: () => controller.interior.setBedroom(false) } });
+      return;
+    }
     // inside: the room panel's catalog (ui-home `farmhouse`, tab 'room') is one tap away
     const furnish = !r.going && ui.panels?.has?.('farmhouse')
       ? { label: t('game.room.furnish'), fn: () => ui.panels.open('farmhouse', { tab: 'room' }) } : null;
-    chip.show('room', { text: r.going ? t('game.room.going') : t('game.room.inside'), icon: 'house', tone: 'home', extra: furnish,
+    chip.show('room', { text: r.going ? t('game.room.going') : t('game.room.inside'), icon: 'house', tone: 'home', secondary: furnish,
+      extra: !r.going ? { label: t('game.room.bedroom'), fn: () => controller.interior.setBedroom(true) } : null,
       action: { label: t('game.room.leave'), fn: () => controller.interior.leave('chip') } });
   });
   controller.interior.on('change', () => syncPresent());
@@ -436,8 +443,10 @@ function syncPresent() {
   const inside = controller.interior?.inside;
   const partner = store.pid === 'p1' ? 'p2' : 'p1';
   if (inside) pids.push(store.pid);
-  if (peerTools.get(partner) === 'indoors' || (inside && view.partner.isOnline?.(partner) === false)) pids.push(partner);
-  const k = pids.join(',');
+  const bedroom = controller.interior?.bedroom;
+  if (peerTools.get(partner) === (bedroom ? 'bedroom' : 'indoors')
+      || (inside && !bedroom && view.partner.isOnline?.(partner) === false)) pids.push(partner);
+  const k = `${bedroom ? 'bedroom' : 'hall'}:${pids.join(',')}`;
   if (k === lastPresent) return;
   lastPresent = k;
   try { vi.setPresent(pids); } catch (err) { console.warn('view.interior.setPresent failed', err); }

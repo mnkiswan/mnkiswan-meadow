@@ -21,7 +21,7 @@ export const ROMANCE_MENU = Object.freeze([
 
 let open = null;
 
-export function openRomance({ controller, at = null, anchor = null, onClose = null, store = null } = {}) {
+export function openRomance({ controller, at = null, anchor = null, onClose = null, store = null, bedroom = false } = {}) {
   if (open) { open(); return () => {}; }
   const box = document.createElement('div');
   box.className = 'romance-menu';
@@ -55,7 +55,8 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
       box.append(bar);
     } catch { /* an older rules build: no meter */ }
   }
-  for (const [group, rows] of ROMANCE_MENU) {
+  const menu = bedroom ? [['bedroom', [['bed_cuddle', '♡'], ['bed_kiss', '♥'], ['goodnight', '🌙']]]] : ROMANCE_MENU;
+  for (const [group, rows] of menu) {
     const g = document.createElement('div');
     g.className = 'group';
     g.textContent = t(`social.romance.group.${group}`);

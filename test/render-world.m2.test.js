@@ -270,6 +270,20 @@ test('the interior: open once Grandma\'s Farmhouse is restored; its items read f
   for (const [x, z] of BUILT_IN) assert.ok(x >= 0 && x < ROOM.w && z >= 0 && z < ROOM.d);
 });
 
+test('the bedroom has a clickable bed and return door, separate from the farmhouse furniture', () => {
+  const room = createInterior({});
+  room.resize(16 / 9);
+  const pick = (x, y, z) => room.pick(new THREE.Vector3(x, y, z).project(room.camera));
+  assert.equal(pick(7.15, 1.2, .23).id, 'bedroom');
+  room.setBedroom(true);
+  assert.equal(room.scene.getObjectByName('room').visible, false);
+  assert.equal(pick(5, .75, 2.9).id, 'bed');
+  assert.equal(pick(8.85, 1.2, .15).id, 'hall');
+  room.setBedroom(false);
+  assert.equal(room.scene.getObjectByName('bedroom').visible, false);
+  assert.equal(pick(9.0, 1.2, .2).id, 'door');
+});
+
 test('the interior picks its furniture, its spots and the floor cell under the pointer', () => {
   const room = createInterior({});
   room.resize(16 / 9);

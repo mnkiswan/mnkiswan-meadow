@@ -80,9 +80,10 @@ function farmhouseOf(state) {
   return null;
 }
 
-export function createInterior({ store, view, avatar, audio = null, toast = () => {}, ui = null, perform, openPanel = () => {} }) {
+export function createInterior({ store, view, avatar, audio = null, toast = () => {}, ui = null, perform, openPanel = () => {}, openBedside = () => {} }) {
   const listeners = new Set();
   let inside = false;
+  let bedroom = false;
   let going = false;               // walking to the door
   let held = null;                 // { def, rot, id? } the piece in hand
   let spot = null;                 // its spot under the pointer
@@ -90,7 +91,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
   const facade = () => (view.interior && typeof view.interior.enter === 'function' ? view.interior : null);
 
   function emit() {
-    const p = { inside, going, held: held ? { ...held } : null, spot: spot ? { ...spot } : null, valid: check?.valid ?? false,
+    const p = { inside, bedroom, going, held: held ? { ...held } : null, spot: spot ? { ...spot } : null, valid: check?.valid ?? false,
       code: check?.code ?? null };
     for (const fn of [...listeners]) { try { fn(p); } catch (err) { console.error('interior listener failed', err); } }
   }
@@ -122,11 +123,22 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     return { ok: true };
   }
 
+  function setBedroom(on) {
+    if (!inside || bedroom === on || !facade()?.setBedroom) return false;
+    cancel();
+    bedroom = on;
+    avatar.setActivity?.(on ? 'bedroom' : 'indoors', { indoors: true });
+    facade().setBedroom(on);
+    emit();
+    return true;
+  }
+
   function leave(why = 'leave') {
     if (!inside && !going) return false;
     going = false;
     cancel();
     if (inside) {
+      setBedroom(false);
       inside = false;
       const f = facade();
       if (f) { try { f.exit(); } catch (err) { console.error('view.interior.exit failed', err); } }
@@ -170,6 +182,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     const def = furnitureOf(defId);
     if (!def || !store.ready) return false;
     if (!inside) { const r = enter(); if (!r.ok) { toast(r.code, {}); return false; } }
+    if (bedroom) setBedroom(false);
     held = { def: defId, rot: 0 };
     spot = null;
     check = null;
@@ -215,6 +228,9 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
   /** The room's own places (render-world's spots): what a click on them means. */
   function spotClick(id) {
     switch (id) {
+      case 'bedroom': setBedroom(true); break;
+      case 'bed': openBedside(); break;
+      case 'hall': setBedroom(false); break;
       case 'memory_wall': openPanel(PIECE_PANELS.memory_wall, { tab: 'memory' }); break;
       case 'grandma': openPanel(['grandma', 'farmhouse', 'journal'], { tab: 'grandma' }); break;
       case 'duet_table': toast(t('game.room.duetTable'), {}); break;
@@ -310,6 +326,10 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
   return {
     enter,
     leave,
+    setBedroom,
+    openBedside,
+    playBedroomMoment(kind) { if (bedroom) facade()?.bedroomMoment?.(kind); },
+    get bedroom() { return bedroom; },
     place,
     move,
     rotate,

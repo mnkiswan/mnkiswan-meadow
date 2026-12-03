@@ -1729,7 +1729,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
           if (!rod && a.fish && a.fish.fromPresence && a.fish.phase === 'wait') fishEnd(a);
           // inside the farmhouse room (presence tool 'indoors', game/interior.js): not on the farm; the room draws the
           // farmer (view.interior.setPresent, fed by main.js)
-          const inside = p.tool === 'indoors';
+          const inside = p.tool === 'indoors' || p.tool === 'bedroom';
           if (a.root.visible === inside) a.root.visible = !inside;
           if (p.tool !== a.tool && !mounted && !a.fish && !inside) setTool(a, p.tool);
         }

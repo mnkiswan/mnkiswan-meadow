@@ -131,6 +131,9 @@ export class Together {
   player(pid, act, state, now) {
     const ext = { online: [...new Set(this.online())].sort() };
     const poses = this.poses();
+    if (act.type === 'homeMoment' && COOP.home.bedroom.includes(act.args?.kind)) {
+      ext.bedroom = ext.online.filter((player) => poses.get(player)?.tool === 'bedroom');
+    }
     const me = poses.get(pid);
     if (me) {
       const avatar = {};

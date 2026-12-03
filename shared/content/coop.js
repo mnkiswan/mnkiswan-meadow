@@ -67,7 +67,7 @@ export const COOP = {
    *   goodnight  going to bed together: "Well rested together", a Spark (+10 % personal XP) for `sparkMs`, +1 Heart each
    *   date       a candlelit dinner: one dish from the Barn (the first of `dishes` there), +2 Hearts each
    * Each once a farm day per farmer. The rules never read the sky; the client offers goodnight at dusk and night. */
-  home: { kinds: ['goodnight', 'date', 'anniversary'], windowMs: sec(30), reach10: 40, perDay: 1,
+  home: { bedroom: ['bed_cuddle', 'bed_kiss'], kinds: ['goodnight', 'date', 'anniversary', 'bed_cuddle', 'bed_kiss'], windowMs: sec(30), reach10: 40, perDay: 1,
     goodnight: { hearts: 1, sparkMs: min(30) },
     date: { hearts: 2, dishes: ['pumpkin_soup', 'potato_gratin', 'pizza', 'omelette', 'pancakes', 'apple_pie',
       'cherry_pie', 'lemon_cake', 'chocolate_cake', 'sweetheart_cake'] },
