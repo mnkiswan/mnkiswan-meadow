@@ -61,7 +61,7 @@ import { MSG, ERR, LIMITS } from '../../../shared/net/protocol.js';
 
 export const ALL = '*';
 
-const confirmedBedroom = (ev) => ev.e === 'homeMoment' && COOP.home.bedroom.includes(ev.kind);
+const confirmedBedroom = (ev) => (ev.e === 'homeMoment' || ev.e === 'momentWait') && COOP.home.bedroom.includes(ev.kind);
 
 /** Events that only ever play from a confirmed server delta: the rules' closed list (progress.js). */
 export { CELEBRATIONS };

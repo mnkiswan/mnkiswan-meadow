@@ -1828,10 +1828,8 @@ export function createController({
     if (COOP.home.bedroom.includes(kind) || (kind === 'goodnight' && interior.bedroom)) {
       const id = farmhouseId();
       if (!id || !interior.bedroom) { toast(i18n.t('game.room.bedroomTogether'), { kind: 'love' }); return false; }
-      if (COOP.home.bedroom.includes(kind) && peerTool(pid) !== 'bedroom') {
-        toast(i18n.t('game.room.bedroomTogether'), { kind: 'love' });
-        return false;
-      }
+      // The server checks both players' room presence. A delayed peer overlay must not block an acceptance.
+      avatar.flush?.();
       const res = doAct('homeMoment', { kind, id });
       return res.ok;
     }
