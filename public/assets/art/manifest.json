@@ -7,19 +7,19 @@
         "file": "npc/hazel.webp",
         "w": 512,
         "h": 512,
-        "bytes": 19216
+        "bytes": 30014
       },
       "128": {
         "file": "npc/hazel_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 3830
+        "bytes": 5148
       },
       "face": {
         "file": "npc/hazel_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4706
+        "bytes": 5026
       }
     },
     "journal": {
@@ -27,19 +27,19 @@
         "file": "npc/journal.webp",
         "w": 512,
         "h": 512,
-        "bytes": 19288
+        "bytes": 27266
       },
       "128": {
         "file": "npc/journal_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 3462
+        "bytes": 3802
       },
       "face": {
         "file": "npc/journal_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4120
+        "bytes": 3802
       }
     },
     "mabel": {
@@ -47,19 +47,19 @@
         "file": "npc/mabel.webp",
         "w": 512,
         "h": 512,
-        "bytes": 21488
+        "bytes": 29622
       },
       "128": {
         "file": "npc/mabel_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4718
+        "bytes": 4960
       },
       "face": {
         "file": "npc/mabel_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 5278
+        "bytes": 4720
       }
     },
     "ollie": {
@@ -67,19 +67,19 @@
         "file": "npc/ollie.webp",
         "w": 512,
         "h": 512,
-        "bytes": 20842
+        "bytes": 28134
       },
       "128": {
         "file": "npc/ollie_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4198
+        "bytes": 4796
       },
       "face": {
         "file": "npc/ollie_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4976
+        "bytes": 4464
       }
     },
     "fern": {
@@ -87,19 +87,19 @@
         "file": "npc/fern.webp",
         "w": 512,
         "h": 512,
-        "bytes": 14554
+        "bytes": 24702
       },
       "128": {
         "file": "npc/fern_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 3258
+        "bytes": 4364
       },
       "face": {
         "file": "npc/fern_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 3060
+        "bytes": 4020
       }
     },
     "juniper": {
@@ -107,19 +107,19 @@
         "file": "npc/juniper.webp",
         "w": 512,
         "h": 512,
-        "bytes": 19764
+        "bytes": 33226
       },
       "128": {
         "file": "npc/juniper_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 3942
+        "bytes": 5196
       },
       "face": {
         "file": "npc/juniper_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4788
+        "bytes": 4944
       }
     },
     "reed": {
@@ -127,19 +127,19 @@
         "file": "npc/reed.webp",
         "w": 512,
         "h": 512,
-        "bytes": 21068
+        "bytes": 30354
       },
       "128": {
         "file": "npc/reed_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4220
+        "bytes": 5300
       },
       "face": {
         "file": "npc/reed_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4642
+        "bytes": 5190
       }
     },
     "pemberton": {
@@ -147,19 +147,19 @@
         "file": "npc/pemberton.webp",
         "w": 512,
         "h": 512,
-        "bytes": 18426
+        "bytes": 26994
       },
       "128": {
         "file": "npc/pemberton_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 3866
+        "bytes": 4636
       },
       "face": {
         "file": "npc/pemberton_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4298
+        "bytes": 4650
       }
     },
     "pip": {
@@ -167,19 +167,19 @@
         "file": "npc/pip.webp",
         "w": 512,
         "h": 512,
-        "bytes": 18218
+        "bytes": 29784
       },
       "128": {
         "file": "npc/pip_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 3866
+        "bytes": 4768
       },
       "face": {
         "file": "npc/pip_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4698
+        "bytes": 4826
       }
     },
     "rosie": {
@@ -187,19 +187,19 @@
         "file": "npc/rosie.webp",
         "w": 512,
         "h": 512,
-        "bytes": 18974
+        "bytes": 29784
       },
       "128": {
         "file": "npc/rosie_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4150
+        "bytes": 4970
       },
       "face": {
         "file": "npc/rosie_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 5514
+        "bytes": 4910
       }
     },
     "tom": {
@@ -207,19 +207,19 @@
         "file": "npc/tom.webp",
         "w": 512,
         "h": 512,
-        "bytes": 20988
+        "bytes": 29462
       },
       "128": {
         "file": "npc/tom_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 3922
+        "bytes": 4868
       },
       "face": {
         "file": "npc/tom_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4688
+        "bytes": 4720
       }
     },
     "lucia": {
@@ -227,173 +227,173 @@
         "file": "npc/lucia.webp",
         "w": 512,
         "h": 512,
-        "bytes": 21294
+        "bytes": 27224
       },
       "128": {
         "file": "npc/lucia_128.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4500
+        "bytes": 4744
       },
       "face": {
         "file": "npc/lucia_face.webp",
         "w": 128,
         "h": 128,
-        "bytes": 4568
+        "bytes": 4440
       }
     }
   },
   "quests": {
     "a": {
-      "theme": "Grandma Hazel: the farmhouse porch, letters, bread, windmill, apple tree, hens",
+      "theme": "Sunrise on the farmhouse porch",
       "focus": [
-        0.4,
-        0.62
+        0.5,
+        0.5
       ],
       "1200": {
         "file": "quests/a.webp",
         "w": 1200,
         "h": 400,
-        "bytes": 54692
+        "bytes": 79682
       },
       "600": {
         "file": "quests/a_600.webp",
         "w": 600,
         "h": 200,
-        "bytes": 25202
+        "bytes": 28112
       }
     },
     "b": {
-      "theme": "Mabel: the market stall, produce crates, jams, juice, hamper",
+      "theme": "Shopping at the village market",
       "focus": [
         0.5,
-        0.55
+        0.5
       ],
       "1200": {
         "file": "quests/b.webp",
         "w": 1200,
         "h": 400,
-        "bytes": 49294
+        "bytes": 77856
       },
       "600": {
         "file": "quests/b_600.webp",
         "w": 600,
         "h": 200,
-        "bytes": 23628
+        "bytes": 27898
       }
     },
     "c": {
-      "theme": "Dr. Fern: barnyard pasture, cow and calf, sheep, pig, ducks, goat, horse, vet bag",
+      "theme": "Feeding animals by the farm pond",
       "focus": [
-        0.38,
-        0.55
+        0.5,
+        0.5
       ],
       "1200": {
         "file": "quests/c.webp",
         "w": 1200,
         "h": 400,
-        "bytes": 52404
+        "bytes": 86706
       },
       "600": {
         "file": "quests/c_600.webp",
         "w": 600,
         "h": 200,
-        "bytes": 24180
+        "bytes": 31068
       }
     },
     "d": {
-      "theme": "Juniper: orchard, cherries, peaches, beehives, ladder, pie",
+      "theme": "Picking apples in the autumn orchard",
       "focus": [
-        0.55,
-        0.62
+        0.5,
+        0.46
       ],
       "1200": {
         "file": "quests/d.webp",
         "w": 1200,
         "h": 400,
-        "bytes": 61478
+        "bytes": 91244
       },
       "600": {
         "file": "quests/d_600.webp",
         "w": 600,
         "h": 200,
-        "bytes": 28332
+        "bytes": 30484
       }
     },
     "e": {
-      "theme": "Ollie: building a bridge, planks and sawhorses, greenhouse, village across the river",
+      "theme": "Crossing the bridge by the greenhouse",
       "focus": [
-        0.48,
-        0.72
+        0.5,
+        0.5
       ],
       "1200": {
         "file": "quests/e.webp",
         "w": 1200,
         "h": 400,
-        "bytes": 59336
+        "bytes": 82860
       },
       "600": {
         "file": "quests/e_600.webp",
         "w": 600,
         "h": 200,
-        "bytes": 27262
+        "bytes": 31062
       }
     },
     "f": {
-      "theme": "Captain Reed: the river barge at the jetty, crates in rows, pennants",
+      "theme": "Waving from the produce barge",
       "focus": [
-        0.55,
-        0.55
+        0.5,
+        0.5
       ],
       "1200": {
         "file": "quests/f.webp",
         "w": 1200,
         "h": 400,
-        "bytes": 65676
+        "bytes": 85190
       },
       "600": {
         "file": "quests/f_600.webp",
         "w": 600,
         "h": 200,
-        "bytes": 30102
+        "bytes": 28788
       }
     },
     "g": {
-      "theme": "Judge Pemberton: County Fair tent, prize pumpkin, rosettes, judging table",
+      "theme": "Celebrating the prize pumpkin at the fair",
       "focus": [
-        0.25,
-        0.68
+        0.5,
+        0.5
       ],
       "1200": {
         "file": "quests/g.webp",
         "w": 1200,
         "h": 400,
-        "bytes": 45700
+        "bytes": 82688
       },
       "600": {
         "file": "quests/g_600.webp",
         "w": 600,
         "h": 200,
-        "bytes": 21998
+        "bytes": 28216
       }
     },
     "h": {
-      "theme": "Together (Grandma's Journal): the couple on the sunset bench, pond and dock, fireflies",
+      "theme": "Sharing a hilltop picnic at golden hour",
       "focus": [
-        0.7,
-        0.45
+        0.5,
+        0.5
       ],
       "1200": {
         "file": "quests/h.webp",
         "w": 1200,
         "h": 400,
-        "bytes": 41354
+        "bytes": 68498
       },
       "600": {
         "file": "quests/h_600.webp",
         "w": 600,
         "h": 200,
-        "bytes": 19696
+        "bytes": 23408
       }
     }
   },
@@ -403,13 +403,13 @@
         "file": "logo.webp",
         "w": 1200,
         "h": 538,
-        "bytes": 95832
+        "bytes": 62272
       },
       "png": {
         "file": "logo.png",
         "w": 1200,
         "h": 538,
-        "bytes": 356775
+        "bytes": 53539
       }
     },
     "wide": {
@@ -417,13 +417,13 @@
         "file": "logo-wide.webp",
         "w": 1400,
         "h": 336,
-        "bytes": 56090
+        "bytes": 55736
       },
       "png": {
         "file": "logo-wide.png",
         "w": 1400,
         "h": 336,
-        "bytes": 213608
+        "bytes": 47445
       }
     }
   },
@@ -453,16 +453,16 @@
   "horizon": {
     "sky": {
       "file": "horizon.webp",
-      "w": 4096,
-      "h": 1422,
-      "bytes": 59892,
-      "horizonY": 0.55
+      "w": 2048,
+      "h": 683,
+      "bytes": 81322,
+      "horizonY": 0.64
     },
     "hills": {
       "file": "horizon-hills.webp",
-      "w": 4096,
-      "h": 962,
-      "bytes": 81904
+      "w": 2048,
+      "h": 683,
+      "bytes": 99692
     }
   },
   "welcome-couple": {
@@ -479,5 +479,5 @@
       "bytes": 56276
     }
   },
-  "totalBytes": 2223644
+  "totalBytes": 2128216
 }
