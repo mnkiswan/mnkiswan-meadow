@@ -13,8 +13,35 @@ export const GESTURE_TIME = {
   // partner: extra.side); stargaze (seated, looking up, pointing); eat (a forkful of cake); yawn (goodnight)
   smooch: 3.2, slowDance: 7.5, massage: 4.2, relax: 4.2, cuddle: 4.5, stargaze: 4.0, eat: 2.6, yawn: 2.2,
   // feed = holding a fruit up to the partner's mouth (the partner plays `eat`)
-  feed: 2.8,
+  feed: 2.8, bedCuddle: 7.2, bedKiss: 5.4,
 };
+
+const smooth = (x) => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+};
+
+export const BEDROOM_GESTURE = Object.freeze({ bed_cuddle: 'bedCuddle', bed_kiss: 'bedKiss' });
+
+/** Both figures use the same elapsed time. They stay seated and return to the same resting marks. */
+export function bedroomPose(kind, seconds, side, still = false) {
+  const gesture = Object.hasOwn(BEDROOM_GESTURE, kind) ? BEDROOM_GESTURE[kind] : null;
+  const duration = GESTURE_TIME[gesture] ?? 0;
+  const active = seconds >= 0 && seconds < duration;
+  const age = active && still ? duration * .5 : seconds;
+  const approach = active ? smooth(age / 1.35) * smooth((duration - age) / 1.40) : 0;
+  const kiss = gesture === 'bedKiss';
+  return {
+    active,
+    gesture: active ? gesture : null,
+    age,
+    x: 5 + side * (.68 - (kiss ? .13 : .18) * approach),
+    y: .77,
+    z: 3.47 - .09 * approach,
+    yaw: -side * (kiss ? .96 : .23) * approach,
+    extra: active ? { side: -side, approach } : null,
+  };
+}
 
 /** Blend limb direction `v` toward `to` by `k` (0..1), in place. */
 function mix(v, to, k) {
@@ -40,6 +67,24 @@ function romance(pose, time, gesture, age, stance, still, extra) {
   const side = extra && (extra.side === 1 || extra.side === -1) ? extra.side : 1;
   if (beat > 0) {
     switch (gesture) {
+      case 'bedCuddle':
+      case 'bedKiss': {
+        const kiss = gesture === 'bedKiss';
+        const close = extra?.approach ?? beat;
+        const nearArm = side > 0 ? 0 : 2;
+        const farArm = side > 0 ? 2 : 0;
+        const hold = close * smooth((age - .45) / .9);
+        // Both keep their far hand low. The near arm rests around a shoulder for a cuddle,
+        // and reaches toward the partner's upper arm for the kiss.
+        mix(L[nearArm], [side * (kiss ? .48 : .81), kiss ? -.40 : -.07, .77], hold);
+        mix(L[nearArm + 1], [-side * .28, -.15, kiss ? .62 : -.65], hold);
+        mix(L[farArm], [-side * .18, -.92, .34], close);
+        mix(L[farArm + 1], [side * .35, -.57, .53], close);
+        pose.sway -= side * close * (kiss ? .15 : .24);
+        pose.lean += close * (kiss ? .23 : .07);
+        pose.nod += close * (kiss ? .14 : .08);
+        break;
+      }
       case 'smooch': {
         // arms round the partner's waist, up on tiptoe, leaning in, the head tilted for the kiss
         mix(L[0], [.2, -.25, .95], beat); mix(L[1], [-.85, .05, .5], beat);

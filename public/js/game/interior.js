@@ -341,7 +341,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     leaveBedroom,
     get hallOpen() { return interiorOpenNow(store.state); },
     openBedside,
-    playBedroomMoment(kind) { if (bedroom) facade()?.bedroomMoment?.(kind); },
+    playBedroomMoment(kind, at) { if (bedroom) facade()?.bedroomMoment?.(kind, at); },
     get bedroom() { return bedroom; },
     place,
     move,
