@@ -152,9 +152,8 @@ function createHills() {
   return m;
 }
 
-/** The art lane's painted ridge strip as the far horizon ring: one draw. RD-18 (QA wave 2): a 2048-px-wide copy
- *  (public/assets/textures/horizon-hills-2048.webp, resampled from assets/art/horizon-hills.webp): the 4096 x 962
- *  original took 20 MB of GPU memory with its mipmaps and is indistinguishable at this distance. */
+/** The painted ridge strip forms the far horizon ring in one draw.
+ * The 2048 × 481 runtime crop keeps the horizon texture within its GPU budget. */
 export const HILLS_TEXTURE = assetUrl('/assets/textures/horizon-hills-2048.webp');   // option 2: maybe the public host
 function createPaintedHills(R = 470, repeats = 6) {
   const build = typeof document !== 'undefined' ? document.querySelector('meta[name="hh-build"]')?.content : null;
