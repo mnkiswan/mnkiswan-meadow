@@ -96,21 +96,28 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     for (const fn of [...listeners]) { try { fn(p); } catch (err) { console.error('interior listener failed', err); } }
   }
 
-  function enter() {
+  function enter({ bedroom: directBedroom = false } = {}) {
     if (!store.ready) return { ok: false, code: ERR.NOT_JOINED };
-    if (!interiorOpenNow(store.state)) return { ok: false, code: ERR.LOCKED };
-    if (inside) return { ok: true };
     const fh = farmhouseOf(store.state);
+    if (directBedroom ? !fh || !facade()?.setBedroom : !interiorOpenNow(store.state)) {
+      return { ok: false, code: ERR.LOCKED };
+    }
+    if (inside) {
+      if (directBedroom) setBedroom(true);
+      return { ok: true };
+    }
+    if (going) return { ok: true };
     const go = () => {
+      if (!going) return;
       going = false;
       inside = true;
+      bedroom = directBedroom;
       audio?.play('door', { gain: 0.8 });
-      avatar.setActivity?.('indoors', { indoors: true });
+      avatar.setActivity?.(bedroom ? 'bedroom' : 'indoors', { indoors: true });
       audio?.setScene?.({ interior: true });
       const f = facade();
-      if (f) { try { f.enter(); } catch (err) { console.error('view.interior.enter failed', err); } }
-      // without a 3D room (or alongside it) the room panel is where the furniture is chosen (ui-home)
-      if (!f) openPanel(['farmhouse', 'home'], { tab: 'room' });
+      if (f) { try { f.enter({ bedroom }); } catch (err) { console.error('view.interior.enter failed', err); } }
+      else openPanel(['farmhouse', 'home'], { tab: 'room' });
       emit();
     };
     going = true;
@@ -124,7 +131,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
   }
 
   function setBedroom(on) {
-    if (!inside || bedroom === on || !facade()?.setBedroom) return false;
+    if (!inside || bedroom === on || !facade()?.setBedroom || (!on && !interiorOpenNow(store.state))) return false;
     cancel();
     bedroom = on;
     avatar.setActivity?.(on ? 'bedroom' : 'indoors', { indoors: true });
@@ -138,7 +145,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     going = false;
     cancel();
     if (inside) {
-      setBedroom(false);
+      bedroom = false;
       inside = false;
       const f = facade();
       if (f) { try { f.exit(); } catch (err) { console.error('view.interior.exit failed', err); } }
@@ -148,6 +155,10 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     }
     emit();
     return why;
+  }
+
+  function leaveBedroom() {
+    if (!setBedroom(false)) leave('bedroom');
   }
 
   /** Validity of the held piece at `s` (the rules' own pure checks: grid, wall slots, keep-clear tiles, overlaps). */
@@ -180,7 +191,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
   /** Pick up a piece from the catalog (buy or from the room's tray) to place it. */
   function place(defId) {
     const def = furnitureOf(defId);
-    if (!def || !store.ready) return false;
+    if (!def || !store.ready || !interiorOpenNow(store.state)) return false;
     if (!inside) { const r = enter(); if (!r.ok) { toast(r.code, {}); return false; } }
     if (bedroom) setBedroom(false);
     held = { def: defId, rot: 0 };
@@ -230,7 +241,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     switch (id) {
       case 'bedroom': setBedroom(true); break;
       case 'bed': openBedside(); break;
-      case 'hall': setBedroom(false); break;
+      case 'hall': leaveBedroom(); break;
       case 'memory_wall': openPanel(PIECE_PANELS.memory_wall, { tab: 'memory' }); break;
       case 'grandma': openPanel(['grandma', 'farmhouse', 'journal'], { tab: 'grandma' }); break;
       case 'duet_table': toast(t('game.room.duetTable'), {}); break;
@@ -317,7 +328,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
   }
 
   // the room closed under me (another tab, a rollback) or my farmer left it on the farm: out
-  store.on?.('change', () => { if (inside && !interiorOpenNow(store.state)) leave('closed'); });
+  store.on?.('change', () => { if (inside && (bedroom ? !farmhouseOf(store.state) : !interiorOpenNow(store.state))) leave('closed'); });
   // a piece I hold was moved or stored by the partner meanwhile: let go of it
   store.on?.('change', () => {
     if (held && held.id && !store.state?.farm?.interior?.items?.[held.id]) cancel();
@@ -327,6 +338,8 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     enter,
     leave,
     setBedroom,
+    leaveBedroom,
+    get hallOpen() { return interiorOpenNow(store.state); },
     openBedside,
     playBedroomMoment(kind) { if (bedroom) facade()?.bedroomMoment?.(kind); },
     get bedroom() { return bedroom; },

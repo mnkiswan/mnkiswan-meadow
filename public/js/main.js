@@ -412,7 +412,7 @@ function wireM2() {
     if (r.bedroom) {
       chip.show('room', { text: t('game.room.bedroom'), icon: 'house', tone: 'home',
         extra: { label: t('game.room.bedside'), fn: controller.interior.openBedside },
-        action: { label: t('game.room.hall'), fn: () => controller.interior.setBedroom(false) } });
+        action: { label: t(controller.interior.hallOpen ? 'game.room.hall' : 'game.room.leave'), fn: controller.interior.leaveBedroom } });
       return;
     }
     // inside: the room panel's catalog (ui-home `farmhouse`, tab 'room') is one tap away

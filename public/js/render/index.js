@@ -1548,15 +1548,20 @@ export const view = {
   interior: {
     live() { return Boolean(R && R.state && worldState.interiorView(R.state, R.now()).live); },
     get active() { return Boolean(R && R.inside); },
-    async enter() {
+    async enter({ bedroom = false } = {}) {
       if (!R) return;
-      if (!R.interior) {
+      const firstVisit = !R.interior;
+      if (firstVisit) {
         R.interior = createInterior({ renderer: R.renderer });
         R.interior.resize((R.cssW || 16) / (R.cssH || 9));
         if (R.state) R.interior.setState(R.state, { me: R.me, now: R.now() });
-        try { await warmupCompile(R.renderer, R.interior.scene, R.interior.camera); } catch { /* compiles on first draw */ }
       }
       R.inside = true;
+      R.interior.setBedroom(bedroom);
+      if (firstVisit) {
+        try { await warmupCompile(R.renderer, R.interior.scene, R.interior.camera); } catch { /* compiles on first draw */ }
+        if (!R?.inside) return;
+      }
       R.interior.focus();
       R.interior.greet();
       view._overlayInside(true);

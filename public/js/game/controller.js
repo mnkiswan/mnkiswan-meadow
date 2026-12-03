@@ -995,9 +995,9 @@ export function createController({
       invalid(t.kind === 'animal' ? t.home : t.id, r.code, { type: r.type, args: r.args });
       return null;
     }
-    // the farmhouse once its room is open (M2, Restoration 6): the Hand goes in
-    if (tool.id === 'hand' && t.def.id === 'farmhouse' && interiorOpenNow(store.state)) {
-      interior.enter();
+    // The bedroom is open from day one. Restoration opens the rest of the farmhouse.
+    if (tool.id === 'hand' && t.def.id === 'farmhouse') {
+      interior.enter({ bedroom: !interiorOpenNow(store.state) });
       return null;
     }
     // the restored Greenhouse's frame (a landmark; its plots inside act like any plot): its Restoration page
@@ -1785,6 +1785,11 @@ export function createController({
    */
   function romance(kind, args = {}) {
     if (!store.ready || !store.state) return false;
+    if (kind === 'bedroom') {
+      dismount();
+      leaveSeat('home');
+      return interior.enter({ bedroom: true }).ok;
+    }
     // love letters and the piggyback's end (2026-12-03): plain actions
     if (kind === 'letter') {
       const code = canRun(store, 'loveLetter', { text: args.text });

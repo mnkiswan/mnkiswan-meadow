@@ -13,6 +13,7 @@ export default {
     other: '{n} things you did during the update may not have been saved. Please check the farm.',
   },
   'game.room.bedroom': 'Bedroom',
+  'game.room.bedroomHint': 'Visit the farmhouse bedroom from day one.',
   'game.room.bedside': 'Bedside moments',
   'game.room.hall': 'Back to the farmhouse',
   'game.room.bedroomTogether': 'Join your partner in the bedroom first.',
