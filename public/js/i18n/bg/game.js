@@ -13,6 +13,7 @@ export default {
   'game.room.bedroomHint': 'Посети спалнята във фермерската къща още от първия ден.',
   'game.room.bedside': 'Моменти за двама',
   'game.room.hall': 'Обратно в къщата',
+  'game.room.inviteSent': 'Поканата е изпратена. Изчакай партньорът ти да я приеме.',
   'game.room.bedroomTogether': 'Първо се присъедини към партньора си в спалнята.',
   'game.room.move': 'Премести {item:defObj}',
   'game.room.place': 'Сложи {item:defObj}',

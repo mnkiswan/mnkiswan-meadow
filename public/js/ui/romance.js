@@ -55,6 +55,13 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
       box.append(bar);
     } catch { /* an older rules build: no meter */ }
   }
+  const invite = bedroom ? st?.farm?.coop?.home : null;
+  const pending = invite && COOP.home.bedroom.includes(invite.k) && store.now() - invite.at <= COOP.home.windowMs;
+  if (pending) {
+    const status = document.createElement('p');
+    status.textContent = invite.by === me ? t('game.room.inviteSent') : t(`shell.moment.wait.${invite.k}`, { name });
+    box.append(status);
+  }
   const menu = bedroom ? [['bedroom', [['bed_cuddle', '♡'], ['bed_kiss', '♥'], ['goodnight', '🌙']]]] : ROMANCE_MENU;
   for (const [group, rows] of menu) {
     const g = document.createElement('div');
@@ -72,7 +79,8 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
       ico.setAttribute('aria-hidden', 'true');
       ico.textContent = emoji;
       const txt = document.createElement('span');
-      txt.textContent = t(kind === 'bedroom' ? 'game.room.bedroom' : `social.romance.${kind}`);
+      const accept = pending && invite.by !== me && invite.k === kind;
+      txt.textContent = t(accept ? `shell.moment.answer.${kind}` : kind === 'bedroom' ? 'game.room.bedroom' : `social.romance.${kind}`);
       const hint = document.createElement('small');
       hint.textContent = t(kind === 'bedroom' ? 'game.room.bedroomHint' : `social.romance.${kind}.hint`);
       txt.append(hint);

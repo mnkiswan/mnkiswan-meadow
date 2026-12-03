@@ -17,6 +17,7 @@ export default {
   'game.room.bedroomHint': 'Odwiedź sypialnię w domu już od pierwszego dnia.',
   'game.room.bedside': 'Chwile we dwoje',
   'game.room.hall': 'Wróć do salonu',
+  'game.room.inviteSent': 'Zaproszenie wysłane. Poczekaj na odpowiedź drugiej osoby.',
   'game.room.bedroomTogether': 'Dołącz do swojej drugiej połówki w sypialni.',
   'game.room.move': 'Przesuń {item:acc}',
   'game.room.place': 'Postaw {item:acc}',

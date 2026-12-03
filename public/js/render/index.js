@@ -1580,7 +1580,7 @@ export const view = {
     pick(ndc) { return R && R.inside ? R.interior.pick(ndc) : null; },
     ghost(defId, at, valid = true) { if (R && R.interior) { R.interior.ghost(defId, at, valid); dirty = true; } },
     setBedroom(on) { if (R?.interior) { R.interior.setBedroom(on); dirty = true; R.loop?.kick(); } },
-    bedroomMoment(kind, at) { if (R?.inside && R.interior) { R.interior.bedroomMoment(kind, (Number.isFinite(at) ? at : R.now()) + 240); dirty = true; R.loop?.kick(); } },
+    bedroomMoment(event, at) { if (R?.inside && R.interior) { R.interior.bedroomMoment(event, (Number.isFinite(at) ? at : R.now()) + 240); dirty = true; R.loop?.kick(); } },
     setPresent(pids) { if (R && R.interior) { R.interior.setPresent(pids); dirty = true; } },
     toScreen(x, y, z) {
       if (!R || !R.interior) return { x: 0, y: 0, visible: false };

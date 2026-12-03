@@ -16,6 +16,7 @@ export default {
   'game.room.bedroomHint': 'Visit the farmhouse bedroom from day one.',
   'game.room.bedside': 'Bedside moments',
   'game.room.hall': 'Back to the farmhouse',
+  'game.room.inviteSent': 'Invitation sent. Waiting for your partner to accept.',
   'game.room.bedroomTogether': 'Join your partner in the bedroom first.',
   'game.room.move': 'Move the {item}',
   'game.room.place': 'Place the {item}',

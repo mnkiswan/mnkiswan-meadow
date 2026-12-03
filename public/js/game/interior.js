@@ -114,6 +114,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
       bedroom = directBedroom;
       audio?.play('door', { gain: 0.8 });
       avatar.setActivity?.(bedroom ? 'bedroom' : 'indoors', { indoors: true });
+      avatar.flush?.();
       audio?.setScene?.({ interior: true });
       const f = facade();
       if (f) { try { f.enter({ bedroom }); } catch (err) { console.error('view.interior.enter failed', err); } }
@@ -135,6 +136,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     cancel();
     bedroom = on;
     avatar.setActivity?.(on ? 'bedroom' : 'indoors', { indoors: true });
+    avatar.flush?.();
     facade().setBedroom(on);
     emit();
     return true;
@@ -152,6 +154,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
       audio?.setScene?.({ interior: false });
       audio?.play('door', { gain: 0.6, rate: 0.94 });
       avatar.setActivity?.(null);
+      avatar.flush?.();
     }
     emit();
     return why;
@@ -341,7 +344,7 @@ export function createInterior({ store, view, avatar, audio = null, toast = () =
     leaveBedroom,
     get hallOpen() { return interiorOpenNow(store.state); },
     openBedside,
-    playBedroomMoment(kind, at) { if (bedroom) facade()?.bedroomMoment?.(kind, at); },
+    playBedroomMoment(event, at) { if (bedroom) facade()?.bedroomMoment?.(event, at); },
     get bedroom() { return bedroom; },
     place,
     move,

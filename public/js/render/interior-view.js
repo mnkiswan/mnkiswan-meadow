@@ -663,7 +663,7 @@ export function createInterior({ renderer = null } = {}) {
   }
   function refreshFigures() {
     const pl = state?.players || {};
-    const inside = (present || (me ? [me] : [])).filter((p) => p === 'p1' || p === 'p2');
+    const inside = (bedMoment?.players ?? present ?? (me ? [me] : [])).filter((p) => p === 'p1' || p === 'p2');
     const want = new Set(inside.map((p) => `p:${p}`));
     if (visit.phase !== 'none' && !bedroom) want.add('grandma');
     for (const [k, rec] of figures) if (!want.has(k)) { rec.root.visible = false; }
@@ -673,7 +673,7 @@ export function createInterior({ renderer = null } = {}) {
       rec.root.visible = true;
       const [x, z, yaw] = free[i] || STANDS[i % STANDS.length];
       rec.root.position.set(x, 0, z);
-      rec.root.rotation.y = yaw;
+      rec.root.rotation.set(0, yaw, 0);
     });
     if (want.has('grandma') && !bedroom) {
       const g = figure('grandma', 'farmer_b', '#8E7AB8', { grandma: true });
@@ -769,13 +769,20 @@ export function createInterior({ renderer = null } = {}) {
       setHutch();
       refreshFigures();
     },
-    bedroomMoment(kind, startAt) {
+    bedroomMoment({ kind, a, b }, startAt) {
       if (!bedroom || !Object.hasOwn(BEDROOM_GESTURE, kind)) return;
-      bedMoment = kind;
+      bedMoment = { kind, players: [a, b] };
       bedStarts = startAt;
-      shadowDirty = true;
+      refreshFigures();
     },
-    setPresent(pids) { present = Array.isArray(pids) ? pids.slice(0, 4) : null; if (state) refreshFigures(); },
+    setPresent(pids) {
+      const next = Array.isArray(pids) ? pids.slice(0, 4) : null;
+      // An accepted server event may arrive before the matching presence roster. Only
+      // cancel for a departure we actually saw, not an older one-person roster.
+      if (bedMoment && present?.length === 2 && next?.length !== 2) bedMoment = null;
+      present = next;
+      if (state) refreshFigures();
+    },
     /** A new arrival: the farmers wave hello. */
     greet() { for (const [k, rec] of figures) if (k.startsWith('p:') && rec.root.visible) wave(rec); },
     update(dt, now, sky = null, { motion = 'full', momentNow = now } = {}) {
@@ -812,19 +819,24 @@ export function createInterior({ renderer = null } = {}) {
       const inNow = !bedroom && visit.phase !== 'none' && (visit.stop === 'parlour' || night > 0.5);
       if (inNow !== grandmaInside) { grandmaInside = inNow; const g = figures.get('grandma'); if (g) { g.root.visible = inNow; shadowDirty = true; } }
       const elapsed = (momentNow - bedStarts) / 1000;
-      const duration = GESTURE_TIME[BEDROOM_GESTURE[bedMoment]] ?? 0;
-      if (bedMoment && (present?.length !== 2 || elapsed >= duration)) {
+      const duration = GESTURE_TIME[BEDROOM_GESTURE[bedMoment?.kind]] ?? 0;
+      if (bedMoment && elapsed >= duration) {
         bedMoment = null;
-        shadowDirty = true;
+        refreshFigures();
       }
       if (bedroom && bedMoment) want = 2;
       for (const [key, rec] of figures) {
         if (!rec.mixer || !rec.root.visible) continue;
         const side = key === 'p:p1' ? -1 : 1;
-        const paired = bedroom ? bedroomPose(bedMoment, elapsed, side, motion === 'still') : null;
+        const paired = bedroom ? bedroomPose(bedMoment?.kind, elapsed, side, motion === 'still') : null;
         if (paired) {
           rec.root.position.set(paired.x, rec.cast ? paired.y : 0, rec.cast ? paired.z : 4.52);
-          rec.root.rotation.y = paired.yaw;
+          if (rec.cast) rec.root.rotation.set(0, paired.yaw, 0);
+          else {
+            const lean = paired.extra?.approach ?? 0;
+            rec.root.rotation.set(.14 * lean, paired.yaw, side * .16 * lean);
+            if (paired.active) shadowDirty = true;
+          }
         }
         if (rec.cast) {
           rec.cast.update({ time: now / 1000, still: motion === 'still' && !paired?.active,

@@ -1154,7 +1154,18 @@ function onFx(ev, by, at) {
     case 'momentWait':
       // the partner chose a hug / kiss / slow dance: say who and how to answer (the same choice on the emote wheel)
       // 2026-12-03: one press on the toast answers it (no hunting for the same emote on the wheel within 10 s)
-      if (other && ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'goodnight', 'date', 'piggyback', 'feed', 'anniversary', ...COOP.home.bedroom].includes(ev.kind)) {
+      if (COOP.home.bedroom.includes(ev.kind)) {
+        if (other) {
+          mods.toasts.toast(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), {
+            kind: 'love', ms: COOP.home.windowMs,
+            action: { label: t(`shell.moment.answer.${ev.kind}`), fn: () => S.controller.romance(ev.kind) },
+          });
+        } else if (by === S.store.pid) {
+          mods.toasts.toast(t('game.room.inviteSent'), { kind: 'love', ms: 4000 });
+        }
+        return;
+      }
+      if (other && ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'goodnight', 'date', 'piggyback', 'feed', 'anniversary'].includes(ev.kind)) {
         mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), {
           kind: 'love', ms: 9000,
           action: { label: t(`shell.moment.answer.${ev.kind}`), fn: () => (S.controller.romance ? S.controller.romance(ev.kind) : S.controller.emote?.(ev.kind)) },
@@ -1167,7 +1178,7 @@ function onFx(ev, by, at) {
       if (ev.a !== me && ev.b !== me) return;
       const partner = ev.a === me ? ev.b : ev.a;
       if (COOP.home.bedroom.includes(ev.kind)) {
-        S.controller.interior.playBedroomMoment(ev.kind, at);
+        S.controller.interior.playBedroomMoment(ev, at);
         return;
       }
       const name = st?.players?.[partner]?.name ?? t('common.partner');

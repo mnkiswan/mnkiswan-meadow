@@ -284,6 +284,21 @@ test('the bedroom has a clickable bed and return door, separate from the farmhou
   assert.equal(pick(9.0, 1.2, .2).id, 'door');
 });
 
+test('a confirmed bedroom moment survives a delayed partner presence update', () => {
+  const room = createInterior({});
+  const state = { ...farm(), players: { p1: { name: 'MNKI' }, p2: { name: 'Swan' } } };
+  room.setState(state, { me: 'p1', now: T0 });
+  room.setBedroom(true);
+  room.setPresent(['p1']);
+  room.bedroomMoment({ kind: 'bed_cuddle', a: 'p1', b: 'p2' }, T0 + 240);
+  room.update(0, T0, null, { momentNow: T0 });
+  const partner = room.scene.getObjectByName('figure-p:p2');
+  assert.equal(partner.visible, true, 'confirmation binds both figures before the roster catches up');
+  room.setPresent(['p1', 'p2']);
+  room.setPresent(['p1']);
+  assert.equal(partner.visible, false, 'a later departure ends the moment');
+});
+
 test('the interior picks its furniture, its spots and the floor cell under the pointer', () => {
   const room = createInterior({});
   room.resize(16 / 9);
