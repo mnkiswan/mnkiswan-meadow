@@ -858,7 +858,7 @@ export const view = {
       R.inside ? 0 : call(R.frogs, 'update', dt, now, this._frogOpts(c, wx)) || 0,
       R.inside ? 0 : R.crates.update(dt, R.now(), this._crateOpts()),
       R.inside ? 0 : R.gifts.update(dt, R.now(), this._crateOpts()),
-      R.inside ? R.interior.update(dt, now, R.sky0, { motion: R.motion }) : 0,
+      R.inside ? R.interior.update(dt, now, R.sky0, { motion: R.motion, momentNow: R.now() }) : 0,
       R.ghost.tick(dt) ? 2 : 0,
       isAnimating() ? 2 : 0,
       R.pulseOn ? WANT.AMBIENT : 0,                // a guide pulse breathes at the calm rate
@@ -1580,7 +1580,7 @@ export const view = {
     pick(ndc) { return R && R.inside ? R.interior.pick(ndc) : null; },
     ghost(defId, at, valid = true) { if (R && R.interior) { R.interior.ghost(defId, at, valid); dirty = true; } },
     setBedroom(on) { if (R?.interior) { R.interior.setBedroom(on); dirty = true; R.loop?.kick(); } },
-    bedroomMoment(kind) { if (R?.inside && R.interior) { R.interior.bedroomMoment(kind); dirty = true; R.loop?.kick(); } },
+    bedroomMoment(kind, at) { if (R?.inside && R.interior) { R.interior.bedroomMoment(kind, (Number.isFinite(at) ? at : R.now()) + 240); dirty = true; R.loop?.kick(); } },
     setPresent(pids) { if (R && R.interior) { R.interior.setPresent(pids); dirty = true; } },
     toScreen(x, y, z) {
       if (!R || !R.interior) return { x: 0, y: 0, visible: false };

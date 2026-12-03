@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { MEADOW_CAST, animationRig, farmerBody } from '../../../shared/content/cast.js';
 import { loadCastSkin } from './cast-skin.js';
+import { bedroomPose, BEDROOM_GESTURE, GESTURE_TIME } from './cast-motion.js';
 import { defOf, INTERIOR, CONTENT } from '../../../shared/content/index.js';
 import { box, cyl, cone, ball, gable, ring, merge, geoPart } from './world-kit.js';
 import { models } from './models.js';
@@ -489,7 +490,7 @@ export function createInterior({ renderer = null } = {}) {
   scene.add(bedroomMesh);
   let bedroom = false;
   let bedMoment = null;
-  let bedUntil = 0;
+  let bedStarts = 0;
   const bedLight = new THREE.PointLight('#FFC38A', 0, 8, 1.7);
   bedLight.position.set(5, 2.2, 3.7);
   scene.add(bedLight);
@@ -768,16 +769,16 @@ export function createInterior({ renderer = null } = {}) {
       setHutch();
       refreshFigures();
     },
-    bedroomMoment(kind) {
-      if (!bedroom) return;
+    bedroomMoment(kind, startAt) {
+      if (!bedroom || !Object.hasOwn(BEDROOM_GESTURE, kind)) return;
       bedMoment = kind;
-      bedUntil = performance.now() + (kind === 'bed_cuddle' ? 4500 : 3200);
+      bedStarts = startAt;
       shadowDirty = true;
     },
     setPresent(pids) { present = Array.isArray(pids) ? pids.slice(0, 4) : null; if (state) refreshFigures(); },
     /** A new arrival: the farmers wave hello. */
     greet() { for (const [k, rec] of figures) if (k.startsWith('p:') && rec.root.visible) wave(rec); },
-    update(dt, now, sky = null, { motion = 'full' } = {}) {
+    update(dt, now, sky = null, { motion = 'full', momentNow = now } = {}) {
       // 'still' (GDD §7.5): no flicker, no breathing; the room is drawn once and rests
       if (motion === 'still') dt = 0;
       clock += dt;
@@ -810,29 +811,25 @@ export function createInterior({ renderer = null } = {}) {
       }
       const inNow = !bedroom && visit.phase !== 'none' && (visit.stop === 'parlour' || night > 0.5);
       if (inNow !== grandmaInside) { grandmaInside = inNow; const g = figures.get('grandma'); if (g) { g.root.visible = inNow; shadowDirty = true; } }
-      const bedNow = performance.now();
-      const active = bedroom && bedNow < bedUntil && present?.length === 2 ? bedMoment : null;
-      if (bedMoment && !active) { bedMoment = null; shadowDirty = true; }
+      const elapsed = (momentNow - bedStarts) / 1000;
+      const duration = GESTURE_TIME[BEDROOM_GESTURE[bedMoment]] ?? 0;
+      if (bedMoment && (present?.length !== 2 || elapsed >= duration)) {
+        bedMoment = null;
+        shadowDirty = true;
+      }
+      if (bedroom && bedMoment) want = 2;
       for (const [key, rec] of figures) {
         if (!rec.mixer || !rec.root.visible) continue;
-        // a storybook character poses its own bones (cast-skin.js): the hidden farmer under it needs no clips
         const side = key === 'p:p1' ? -1 : 1;
-        if (bedroom) {
-          if (active === 'bed_kiss') {
-            rec.root.position.set(5 + side * .57, 0, 4.52);
-            rec.root.rotation.y = -side * Math.PI / 2;
-          } else {
-            rec.root.position.set(5 + side * (active ? .47 : .68), rec.cast ? .77 : 0, rec.cast ? 3.47 : 4.52);
-            rec.root.rotation.y = 0;
-          }
+        const paired = bedroom ? bedroomPose(bedMoment, elapsed, side, motion === 'still') : null;
+        if (paired) {
+          rec.root.position.set(paired.x, rec.cast ? paired.y : 0, rec.cast ? paired.z : 4.52);
+          rec.root.rotation.y = paired.yaw;
         }
         if (rec.cast) {
-          const gesture = active ? (active === 'bed_kiss' ? 'smooch' : 'cuddle') : null;
-          const duration = active === 'bed_cuddle' ? 4500 : 3200;
-          rec.cast.update({ time: now / 1000, still: motion === 'still' && !active,
-            stance: bedroom && active !== 'bed_kiss' ? 'seat' : undefined, gesture,
-            age: active ? (motion === 'still' ? duration / 2000 : (duration - (bedUntil - bedNow)) / 1000) : 0, extra: active ? { side: -side } : null });
-          if (active) { want = 2; shadowDirty = true; }
+          rec.cast.update({ time: now / 1000, still: motion === 'still' && !paired?.active,
+            stance: bedroom ? 'seat' : undefined, gesture: paired?.gesture, age: paired?.age, extra: paired?.extra });
+          if (paired?.active) shadowDirty = true;
         } else rec.mixer.update(dt);
       }
       if (shadowDirty && renderer) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }

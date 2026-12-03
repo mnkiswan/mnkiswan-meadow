@@ -374,7 +374,7 @@ export class SyncStore {
           after.push(() => {
             for (const ev of msg.ev || []) {
               if (CELEBRATIONS.has(ev.e)) this.emit('celebrate', { ev, by: msg.by });
-              else if (msg.cid !== this.cid || confirmedBedroom(ev)) this.emit('fx', { ev, by: msg.by, local: false });
+              else if (msg.cid !== this.cid || confirmedBedroom(ev)) this.emit('fx', { ev, by: msg.by, local: false, at: msg.now });
             }
             this.emit('delta', msg);
           });

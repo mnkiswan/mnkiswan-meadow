@@ -943,7 +943,7 @@ export const ui = {
     // server rejections are toasted by the feedback layer (game/feedback.js): it coalesces lost races and stays
     // quiet during a Together Combo
     store.on('celebrate', ({ ev }) => ui.celebrate(ev));
-    store.on('fx', ({ ev, by }) => onFx(ev, by));
+    store.on('fx', ({ ev, by, at }) => onFx(ev, by, at));
     store.on('welcome', () => { hud.refresh(); toolbar.render(); ctx.feed.render(); tracker.render(); ctx.tutorial.render(); recap.onWelcome(); naming.maybeOpen(); });
     controller.on('hover', (p) => tips.tooltip(p));
     // a touch player's world card outlives the finger: a panel coming up puts it away
@@ -1106,7 +1106,7 @@ function relocalize() {
 }
 
 /** World feedback the shell reacts to (partner heads-ups, hearts). The Level-up Bloom is a celebration (levelup.js). */
-function onFx(ev, by) {
+function onFx(ev, by, at) {
   if (!ev || !mods) return;
   const st = S.store.state;
   const other = by && st && by !== S.store.pid && Object.hasOwn(st.players, by) ? st.players[by] : null;
@@ -1167,7 +1167,7 @@ function onFx(ev, by) {
       if (ev.a !== me && ev.b !== me) return;
       const partner = ev.a === me ? ev.b : ev.a;
       if (COOP.home.bedroom.includes(ev.kind)) {
-        S.controller.interior.playBedroomMoment(ev.kind);
+        S.controller.interior.playBedroomMoment(ev.kind, at);
         return;
       }
       const name = st?.players?.[partner]?.name ?? t('common.partner');
