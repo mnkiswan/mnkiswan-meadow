@@ -12,6 +12,7 @@ import { sortedKeys } from '../../../../shared/rules/order.js';
 import { h, svgIcon, fmt, createKit, fill, hintable } from './kit.js';
 import { levelOf, available } from './core.js';
 import { actFor, canAct, takesArg, breedsOf, breedOf, breedName } from './w4-rules.js';
+import { dogPlay } from './dog-play.js';
 import { petFace } from './pet-art.js';
 import { stayOf, stayIntent, can5, stayForOthers, stayLine } from './w5-rules.js';
 import { t, lang, list, ctext, name as cname } from '../../i18n/index.js';
@@ -90,7 +91,7 @@ function breedButton(kind, b, on, pickIt) {
     on: { click: pickIt } }, petFace(kind, b.id, { size: 52 }), h('span', b.name));
 }
 
-function petCard(ctx, kit, p) {
+function petCard(ctx, kit, p, games) {
   const st = ctx.store.state;
   if (!p.pet) {
     return h('article.pc-pet.pc-pet-none', { style: { '--who': p.color } },
@@ -124,7 +125,7 @@ function petCard(ctx, kit, p) {
       kit.button({ label: t('home.pets.give', { treat: p.treatName }), icon: p.treat, cls: 'pn-sm', type: 'feedPet', args: { owner: p.pid },
         quiet: ['ALREADY_DONE'], hint: p.treat ? { missing: [{ item: p.treat, n: 1 }] } : {} }),
       kit.button({ label: p.pettedByMe ? t('home.pets.petted') : t('home.pets.pet'), glyph: 'heart', cls: 'pn-sm btn--paper', type: 'petPet',
-        args: { owner: p.pid }, quiet: ['ALREADY_DONE'] })));
+        args: { owner: p.pid }, quiet: ['ALREADY_DONE'] })), games);
 }
 
 /** My pet's breed, changeable any time for free (wave 4, wish 6: rules petBreed { breed }). Folded until asked for. */
@@ -145,9 +146,10 @@ export const petsPanel = {
   topics: ['players', 'inventory', 'overflow', 'objects', 'xp'],
   mount(body, ctx) {
     const kit = createKit(ctx);
+    let play = null;
     const sig = () => {
       const v = petsView(ctx.store.state, ctx.store.pid, ctx.now());
-      return [v.open, v.pets.map((p) => [p.pid, p.pet?.name, p.fedToday, p.pettedBy.join(), p.treats, p.homePlaced, p.breed, p.stay])];
+      return [v.open, v.pets.map((p) => [p.pid, p.pet?.name, p.pet?.kind, p.fedToday, p.pettedBy.join(), p.treats, p.homePlaced, p.breed, p.stay])];
     };
     const update = kit.memo(body, sig, render);
     ctx.every(60_000, () => update());
@@ -160,9 +162,12 @@ export const petsPanel = {
         return;
       }
       const mine = v.pets.find((p) => p.mine);
+      const dog = mine?.pet?.kind === 'dog' ? mine : null;
+      const playKey = dog && JSON.stringify([dog.pid, dog.pet.name, dog.breed, lang()]);
+      if (playKey !== play?.key) play = dog ? { key: playKey, node: dogPlay(dog) } : null;
       fill(body, h('div.pc-pets',
         mine && !mine.pet ? adoptCard(ctx, kit) : null,
-        ...v.pets.filter((p) => !(p.mine && !p.pet)).map((p) => petCard(ctx, kit, p)),
+        ...v.pets.filter((p) => !(p.mine && !p.pet)).map((p) => petCard(ctx, kit, p, p.mine ? play?.node : null)),
         h('p.pc-pet-note', t('home.pets.note'))));
       kit.refresh();
     }
