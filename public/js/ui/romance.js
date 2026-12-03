@@ -15,7 +15,7 @@ export const ROMANCE_MENU = Object.freeze([
   ['close', [['kiss', '😘'], ['smooch', '💋'], ['hug', '🤗'], ['hold_hands', '🫶'], ['massage', '💆'], ['slow_dance', '💞'],
     ['feed', '🍓'], ['piggyback', '🎠']]],
   ['bench', [['cuddle', '🛋️'], ['stargaze', '✨'], ['cake', '🍰']]],
-  ['home', [['date', '🕯️'], ['goodnight', '🌙'], ['anniversary', '💍']]],
+  ['home', [['bedroom', '🌙'], ['date', '🕯️'], ['goodnight', '🌙'], ['anniversary', '💍']]],
   ['letters', [['letter', '💌']]],
 ]);
 
@@ -72,9 +72,9 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
       ico.setAttribute('aria-hidden', 'true');
       ico.textContent = emoji;
       const txt = document.createElement('span');
-      txt.textContent = t(`social.romance.${kind}`);
+      txt.textContent = t(kind === 'bedroom' ? 'game.room.bedroom' : `social.romance.${kind}`);
       const hint = document.createElement('small');
-      hint.textContent = t(`social.romance.${kind}.hint`);
+      hint.textContent = t(kind === 'bedroom' ? 'game.room.bedroomHint' : `social.romance.${kind}.hint`);
       txt.append(hint);
       b.append(ico, txt);
       b.addEventListener('click', () => {

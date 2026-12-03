@@ -171,15 +171,13 @@ test('goodnight: both at the farmhouse within 30 s: a Spark and a Heart each, on
   valid(s);
 });
 
-test('bedroom moments require restoration, both farmers present and matching invitations', () => {
-  const s = farmAt(34);
+test('bedroom moments work on a level-one farm after both farmers accept', () => {
+  const s = farmAt(1);
   runDue(s, T0);
   const id = house(s);
   const together = { ...at(0), bedroom: ['p1', 'p2'] };
   const alone = { ...at(0), bedroom: ['p1'] };
   const cuddle = { kind: 'bed_cuddle', id };
-  assert.equal(act(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: together }).code, ERR.LOCKED);
-  s.farm.restore.farmhouse = { s: {}, b: {}, done: T0 };
   assert.equal(act(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: alone }).code, ERR.NOT_READY);
   const waiting = actOk(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: together });
   assert.equal(evs(waiting, 'homeMoment').length, 0);

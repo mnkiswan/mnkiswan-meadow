@@ -372,6 +372,24 @@ test('spotFor: floor pieces centred under the pointer (turned), wall pieces on a
   assert.ok(PIECE_PANELS.ribbon_wall.includes('ribbonwall'));
 });
 
+test('the starter farmhouse and Romance menu both open the bedroom before restoration', async () => {
+  globalThis.window ??= eventTarget();
+  const h = coopHarness();
+  const [id, house] = Object.entries(h.state.farm.objects).find(([, o]) => o.def === 'farmhouse');
+  const visits = [];
+  const room = { enter: (opts) => visits.push(opts), exit() {}, setBedroom() {} };
+  const f = await fakeController(h.a, { onArrive: 'now', view: { interior: room } });
+  f.ctl.actOn({ kind: 'object', id, x: house.x, z: house.z });
+  assert.equal(f.ctl.interior.bedroom, true);
+  assert.equal(f.ctl.interior.hallOpen, false);
+  assert.equal(f.ctl.interior.place('armchair'), false);
+  f.ctl.interior.leaveBedroom();
+  assert.equal(f.ctl.interior.inside, false);
+  assert.equal(f.ctl.romance('bedroom'), true);
+  assert.deepEqual(visits, [{ bedroom: true }, { bedroom: true }]);
+  f.ctl.interior.leaveBedroom();
+});
+
 test('the room: the Hand on the farmhouse goes in once it is open; a piece placed is on the partner\'s screen', { skip: interiorLive ? false : notLive('the farmhouse room') }, async () => {
   globalThis.window ??= eventTarget();
   const h = coopHarness();

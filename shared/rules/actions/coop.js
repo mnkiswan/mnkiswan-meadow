@@ -34,7 +34,6 @@
 //   _gift     {}              (system) a box nobody opened for COOP.keepsake.shelfMs goes to the shelf by itself
 //                             (catch-up safe after downtime: nothing is ever lost)
 //   thank     { i }           "♥ Thanks" on a feed line: +1 Heart to its actor (at most 10 received a day)
-import { interiorOpen } from './interior.js';
 import { ERR } from '../../net/protocol.js';
 import { V, confirmed } from '../schema.js';
 import { COOP, FEED, decorOf, defOf, itemOf, isLive } from '../../content/index.js';
@@ -306,7 +305,6 @@ export function homeCode(state, pid, kind, id, now, ext = null) {
   const near = ext && ext.near;
   if (Number.isFinite(near) && near > COOP.home.reach10) return ERR.TOO_FAR;
   if (COOP.home.bedroom.includes(kind)) {
-    if (!interiorOpen(state)) return ERR.LOCKED;
     if (ext?.bedroom && (!ext.bedroom.includes(pid) || !othersOf(state, pid).some((p) => ext.bedroom.includes(p)))) return ERR.NOT_READY;
     return null;
   }

@@ -14,6 +14,7 @@ export default {
     other: '{n} rzeczy zrobionych podczas aktualizacji mogło się nie zapisać. Sprawdź farmę.',
   },
   'game.room.bedroom': 'Sypialnia',
+  'game.room.bedroomHint': 'Odwiedź sypialnię w domu już od pierwszego dnia.',
   'game.room.bedside': 'Chwile we dwoje',
   'game.room.hall': 'Wróć do salonu',
   'game.room.bedroomTogether': 'Dołącz do swojej drugiej połówki w sypialni.',
