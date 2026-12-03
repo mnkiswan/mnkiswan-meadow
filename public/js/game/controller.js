@@ -549,7 +549,10 @@ export function createController({
   }
   const fishing = createFishing({ store, view, avatar, audio, toast, perform: actHere, haptic: (k) => haptic(k) });
   const pairing = createPairing({ store, view, toast, perform: actHere });
-  const interior = createInterior({ store, view, avatar, audio, toast, ui, perform: actHere, openPanel: (n, a) => openPanel(n, a) });
+  const interior = createInterior({ store, view, avatar, audio, toast, ui, perform: actHere, openPanel: (n, a) => openPanel(n, a),
+    openBedside: () => import('../ui/romance.js').then(({ openRomance }) => {
+      if (interior.bedroom) openRomance({ controller: { romance }, store, bedroom: true });
+    }) });
   /** Working anywhere else stands me up from the dock (the line stays in the water: nothing is lost). */
   function leaveDock(why) {
     if (fishing.active) fishing.stop(why);
@@ -1817,6 +1820,16 @@ export function createController({
       store.act(type, { id: seat.id });
       return true;
     }
+    if (COOP.home.bedroom.includes(kind) || (kind === 'goodnight' && interior.bedroom)) {
+      const id = farmhouseId();
+      if (!id || !interior.bedroom) { toast(i18n.t('game.room.bedroomTogether'), { kind: 'love' }); return false; }
+      if (COOP.home.bedroom.includes(kind) && peerTool(pid) !== 'bedroom') {
+        toast(i18n.t('game.room.bedroomTogether'), { kind: 'love' });
+        return false;
+      }
+      const res = doAct('homeMoment', { kind, id });
+      return res.ok;
+    }
     if (COOP.home.kinds.includes(kind)) {
       const id = farmhouseId();
       if (!id) return false;
@@ -2668,7 +2681,7 @@ export function createController({
         const panelOpen = typeof ui?.panels?.top === 'function' ? ui.panels.top() !== null : false;
         if (!panelOpen && pairing.active) { pairing.cancel(); break; }
         if (!panelOpen && fishing.active) { fishing.stop('esc'); break; }
-        if (!panelOpen && interior.inside) { if (!interior.cancel()) interior.leave('esc'); break; }
+        if (!panelOpen && interior.inside) { if (!interior.cancel() && !interior.setBedroom(false)) interior.leave('esc'); break; }
         if (tool.build && (tool.build.moveId || tool.build.def !== 'plot')) { endBuild(); setTool('hand'); } else if (!panelOpen && (tool.id !== 'hand' || tool.seeding)) setTool('hand');
         break;
       }

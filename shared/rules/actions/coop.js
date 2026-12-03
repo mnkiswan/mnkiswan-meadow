@@ -34,6 +34,7 @@
 //   _gift     {}              (system) a box nobody opened for COOP.keepsake.shelfMs goes to the shelf by itself
 //                             (catch-up safe after downtime: nothing is ever lost)
 //   thank     { i }           "♥ Thanks" on a feed line: +1 Heart to its actor (at most 10 received a day)
+import { interiorOpen } from './interior.js';
 import { ERR } from '../../net/protocol.js';
 import { V, confirmed } from '../schema.js';
 import { COOP, FEED, decorOf, defOf, itemOf, isLive } from '../../content/index.js';
@@ -304,6 +305,11 @@ export function homeCode(state, pid, kind, id, now, ext = null) {
   if (!othersOf(state, pid).length) return ERR.NOT_READY;
   const near = ext && ext.near;
   if (Number.isFinite(near) && near > COOP.home.reach10) return ERR.TOO_FAR;
+  if (COOP.home.bedroom.includes(kind)) {
+    if (!interiorOpen(state)) return ERR.LOCKED;
+    if (ext?.bedroom && (!ext.bedroom.includes(pid) || !othersOf(state, pid).some((p) => ext.bedroom.includes(p)))) return ERR.NOT_READY;
+    return null;
+  }
   if (capUsed(state, pid, kind, dayOf(state, now)) >= COOP.home.perDay) return ERR.ALREADY_DONE;
   if (kind === 'date' && !dateDish(state)) return ERR.NO_ITEMS;
   if (kind === 'anniversary' && !anniversaryOf(state, now).today) return ERR.NOT_READY;
@@ -318,9 +324,14 @@ export const homeMoment = {
   apply(tx, a, ctx) {
     const H = COOP.home;
     const j = tx.get(['farm', 'coop', 'home']);
+    const bedroom = H.bedroom.includes(a.kind);
     if (j && j.by !== ctx.pid && j.k === a.kind && hasPlayer(tx.state, j.by) && ctx.now - j.at <= H.windowMs
-      && capUsed(tx.state, j.by, a.kind, dayOf(tx.state, ctx.now)) < H.perDay) {
+      && (bedroom || capUsed(tx.state, j.by, a.kind, dayOf(tx.state, ctx.now)) < H.perDay)) {
       tx.set(['farm', 'coop', 'home'], null);
+      if (bedroom) {
+        tx.emit({ e: 'homeMoment', kind: a.kind, id: a.id, a: j.by, b: ctx.pid, hearts: 0, dish: null, until: null, by: ctx.pid });
+        return;
+      }
       const day = dayOf(tx.state, ctx.now);
       const ann = a.kind === 'anniversary' ? anniversaryOf(tx.state, ctx.now).today : null;
       const k = ann ? { hearts: COOP.anniversary[ann.kind].hearts, sparkMs: COOP.anniversary.sparkMs } : H[a.kind];

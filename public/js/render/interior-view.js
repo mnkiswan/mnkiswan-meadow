@@ -65,6 +65,7 @@ export const BUILT_IN = Object.freeze((() => {
 export const BUILT_IN_DEFS = Object.freeze({ fireplace: 'fire', keepsake_shelf: null, memory_wall: 'memory_wall', farmhouse_window: 'window' });
 /** The room's fixed places (metres): what a click on them means. */
 export const SPOTS = Object.freeze({
+  bedroom: Object.freeze({ box: [6.4, 0, 0, 7.9, 2.45, 0.34] }),
   door: Object.freeze({ box: [LAYOUT.door - 0.7, 0, -0.1, LAYOUT.door + 0.7, 2.4, 0.4] }),
   fire: Object.freeze({ box: [LAYOUT.fire - 1.2, 0, -0.1, LAYOUT.fire + 1.2, 1.6, 0.8] }),
   memory_wall: Object.freeze({ box: [-0.1, 1.0, LAYOUT.memory - 1.4, 0.25, 2.8, LAYOUT.memory + 1.4] }),
@@ -101,7 +102,7 @@ export function itemPlacement(o, def, absolute = false) {
 // ---------------------------------------------------------------------------------------------------
 // The room's own build: floor, walls, the fireplace, the window, the door, the dresser, Grandma's duet table, the
 // Memory Book wall's frames (their photos are a texture of their own), beams, sconces and a braided rug
-function roomGeometry() {
+function roomGeometry(bedroom = false) {
   const parts = [];
   // the floor: oak boards running along x, staggered, on a dark slab whose cut edge shows (the dollhouse section)
   parts.push(box(W + 0.4, 0.3, D + 0.4, '#5A3A26', { x: W / 2 - 0.2, y: -0.36, z: D / 2 - 0.2 }));
@@ -115,6 +116,38 @@ function roomGeometry() {
       x += len;
     }
   }
+  if (bedroom) {
+    parts.push(
+      box(W, H, .12, '#585777', { x: W / 2, z: -.06 }),
+      box(.12, H, D, '#666083', { x: -.06, z: D / 2 }),
+      box(4.8, .025, 3.5, '#A77D8E', { x: 5, z: 4.1 }),
+      box(4.5, .027, 3.2, '#785C7B', { x: 5, z: 4.1 }),
+      box(2.65, .49, 2.55, '#684238', { x: 5, z: 2.25 }),
+      box(2.55, .21, 2.49, '#FFF2DC', { x: 5, y: .49, z: 2.25 }),
+      box(2.78, 1.44, .14, '#74463F', { x: 5, z: .98 }),
+      box(2.48, .07, 1.68, '#9C637D', { x: 5, y: .70, z: 2.61 }),
+      box(2.48, .075, .16, '#E1A4AB', { x: 5, y: .70, z: 1.84 }),
+      box(1.5, 2.3, .12, '#6C474A', { x: 8.85, z: .07 }),
+      box(.11, .13, .15, '#F1BA70', { x: 9.32, y: 1.02, z: .15 }),
+      box(2.4, 1.45, .09, '#BE9A92', { x: 5, y: 1.60, z: .035 }),
+      box(2.21, 1.27, .10, '#302950', { x: 5, y: 1.69, z: .06 }),
+      box(.035, 1.27, .12, '#C4A29A', { x: 5, y: 1.69, z: .08 }),
+      box(2.21, .035, .12, '#C4A29A', { x: 5, y: 2.29, z: .08 }),
+      ball(.19, '#FFE7AC', { x: 5.5, y: 2.63, z: .135, sx: 1, sy: 1, sz: .12 }));
+    for (const x of [4.43, 5.57]) parts.push(box(.87, .13, .42, '#FFF5E8', { x, y: .70, z: 1.44 }));
+    for (const x of [3.19, 6.81]) {
+      parts.push(box(.76, .65, .70, '#81574A', { x, z: 1.57 }),
+        cyl(.084, .092, .14, 10, '#F1CB99', { x, y: .65, z: 1.57 }),
+        ball(.083, '#FFD285', { x, y: .83, z: 1.57, sy: 1.45 }));
+    }
+    for (const [x, y] of [[4.2,2.55],[4.6,2.78],[4.55,1.9],[5.22,2.13],[5.95,2.15],[5.85,2.76]]) {
+      parts.push(ball(.034, '#FFF2C9', { x, y, z: .13 }));
+    }
+    return merge(parts);
+  }
+  parts.push(box(1.45, 2.33, .14, '#695673', { x: 7.15, z: .13 }),
+    box(.88, .15, .15, '#A895B8', { x: 7.15, y: 1.86, z: .15 }),
+    ball(.07, '#F2BC75', { x: 7.57, y: 1.02, z: .23 }));
   // the two back walls: a panelled wainscot, a dado rail, wallpaper in soft stripes, a crown moulding; their cut tops
   // and front edges in cream
   const paper = (n) => (n % 2 ? '#F1E3C8' : '#EAD6B4');
@@ -449,6 +482,21 @@ export function createInterior({ renderer = null } = {}) {
   room.receiveShadow = true;
   room.name = 'room';
   scene.add(room);
+  const bedroomMesh = new THREE.Mesh(roomGeometry(true), mat);
+  bedroomMesh.receiveShadow = bedroomMesh.castShadow = true;
+  bedroomMesh.visible = false;
+  bedroomMesh.name = 'bedroom';
+  scene.add(bedroomMesh);
+  let bedroom = false;
+  let bedMoment = null;
+  let bedUntil = 0;
+  const bedLight = new THREE.PointLight('#FFC38A', 0, 8, 1.7);
+  bedLight.position.set(5, 2.2, 3.7);
+  scene.add(bedLight);
+  const bedroomPicks = [
+    ['bed', new THREE.Box3(new THREE.Vector3(3.62, 0, .94), new THREE.Vector3(6.38, 1.44, 3.54))],
+    ['hall', new THREE.Box3(new THREE.Vector3(8.08, 0, -.05), new THREE.Vector3(9.62, 2.33, .25))],
+  ];
   // the dresser's hutch stands unless a wall piece hangs on the back wall above it (then it is a low sideboard)
   const hutch = new THREE.Mesh(dresserHutchGeometry(), mat);
   hutch.castShadow = true; hutch.receiveShadow = true;
@@ -460,8 +508,7 @@ export function createInterior({ renderer = null } = {}) {
   function setHutch() {
     const low = hungOver || ghostOver;
     for (const r of items.values()) if (r.dresser) r.box.max.y = low ? 1.3 : DRESSER_BOX[4];
-    if (hutch.visible === !low) return;
-    hutch.visible = !low; sideboard.visible = low;
+    hutch.visible = !bedroom && !low; sideboard.visible = !bedroom && low;
     shadowDirty = true;
   }
   // the window glass shows the farm's sky (day blue, dusk rose, a moonlit night)
@@ -474,6 +521,7 @@ export function createInterior({ renderer = null } = {}) {
   const photoMap = photoTexture();
   if (photoMap) {
     const photos = new THREE.Mesh(photoGeometry(), models.createMaterial({ vertexColors: false, map: photoMap }));
+    photos.name = 'memory-photos';
     photos.receiveShadow = true;
     scene.add(photos);
   }
@@ -616,7 +664,7 @@ export function createInterior({ renderer = null } = {}) {
     const pl = state?.players || {};
     const inside = (present || (me ? [me] : [])).filter((p) => p === 'p1' || p === 'p2');
     const want = new Set(inside.map((p) => `p:${p}`));
-    if (visit.phase !== 'none') want.add('grandma');
+    if (visit.phase !== 'none' && !bedroom) want.add('grandma');
     for (const [k, rec] of figures) if (!want.has(k)) { rec.root.visible = false; }
     const free = freeStands();
     inside.forEach((pid, i) => {
@@ -626,7 +674,7 @@ export function createInterior({ renderer = null } = {}) {
       rec.root.position.set(x, 0, z);
       rec.root.rotation.y = yaw;
     });
-    if (want.has('grandma')) {
+    if (want.has('grandma') && !bedroom) {
       const g = figure('grandma', 'farmer_b', '#8E7AB8', { grandma: true });
       // beside her duet table (wherever the couple moved it), turned toward the room and the fire
       const t = duetAt || { x: 2.5, z: 6 };
@@ -708,6 +756,24 @@ export function createInterior({ renderer = null } = {}) {
       }
       if (topics.has('*') || topics.has('players') || topics.has('quests')) refreshFigures();
     },
+    setBedroom(on) {
+      if (bedroom === on) return;
+      bedroom = on;
+      bedMoment = null;
+      room.visible = furniture.mesh.visible = glass.visible = flames.visible = !on;
+      bedroomMesh.visible = on;
+      const photos = scene.getObjectByName('memory-photos');
+      if (photos) photos.visible = !on;
+      for (const g of glows) g.visible = !on;
+      setHutch();
+      refreshFigures();
+    },
+    bedroomMoment(kind) {
+      if (!bedroom) return;
+      bedMoment = kind;
+      bedUntil = performance.now() + (kind === 'bed_cuddle' ? 4500 : 3200);
+      shadowDirty = true;
+    },
     setPresent(pids) { present = Array.isArray(pids) ? pids.slice(0, 4) : null; if (state) refreshFigures(); },
     /** A new arrival: the farmers wave hello. */
     greet() { for (const [k, rec] of figures) if (k.startsWith('p:') && rec.root.visible) wave(rec); },
@@ -716,7 +782,7 @@ export function createInterior({ renderer = null } = {}) {
       if (motion === 'still') dt = 0;
       clock += dt;
       let want = motion === 'still' ? 0 : 1;          // the fire and the breathing farmers: ambient
-      const night = sky ? sky.night || 0 : 0;
+      const night = bedroom ? 1 : sky?.night || 0;
       // the camera eases to its goal (in 'still' it goes there at once)
       const dy = cam.goalYaw - cam.yaw; const dd = cam.goalDist - cam.dist; const dt2 = goalT.distanceToSquared(target);
       if (Math.abs(dy) > 1e-4 || Math.abs(dd) > 1e-3 || dt2 > 1e-6) {
@@ -726,7 +792,8 @@ export function createInterior({ renderer = null } = {}) {
       // the fire flickers; the lamps and the fire carry the room at night
       const fl = 0.86 + 0.08 * Math.sin(clock * 9.1) + 0.06 * Math.sin(clock * 23.7 + 1.3);
       flames.children.forEach((m, i) => { m.scale.set(1, fl + 0.08 * Math.sin(clock * (7 + i * 3) + i), 1); m.position.y = m.userData.base + 0.02 * Math.sin(clock * 11 + i); });
-      fireLight.intensity = (7 + 5 * night) * fl;
+      fireLight.intensity = bedroom ? 0 : (7 + 5 * night) * fl;
+      bedLight.intensity = bedroom ? 12 : 0;
       fireGlow.material.opacity = 0.55 + 0.25 * fl;
       for (const g of glows) if (g.userData.k === 0) g.material.opacity = 0.15 + 0.75 * night;
       hemi.intensity = 1.15 - 0.55 * night;
@@ -741,13 +808,32 @@ export function createInterior({ renderer = null } = {}) {
         visit = grandmaVisit(state, now);
         if (visit.phase !== was) refreshFigures();
       }
-      const inNow = visit.phase !== 'none' && (visit.stop === 'parlour' || night > 0.5);
+      const inNow = !bedroom && visit.phase !== 'none' && (visit.stop === 'parlour' || night > 0.5);
       if (inNow !== grandmaInside) { grandmaInside = inNow; const g = figures.get('grandma'); if (g) { g.root.visible = inNow; shadowDirty = true; } }
-      for (const rec of figures.values()) {
+      const bedNow = performance.now();
+      const active = bedroom && bedNow < bedUntil && present?.length === 2 ? bedMoment : null;
+      if (bedMoment && !active) { bedMoment = null; shadowDirty = true; }
+      for (const [key, rec] of figures) {
         if (!rec.mixer || !rec.root.visible) continue;
         // a storybook character poses its own bones (cast-skin.js): the hidden farmer under it needs no clips
-        if (rec.cast) rec.cast.update({ time: now / 1000, still: motion !== 'full' });
-        else rec.mixer.update(dt);
+        const side = key === 'p:p1' ? -1 : 1;
+        if (bedroom) {
+          if (active === 'bed_kiss') {
+            rec.root.position.set(5 + side * .57, 0, 4.52);
+            rec.root.rotation.y = -side * Math.PI / 2;
+          } else {
+            rec.root.position.set(5 + side * (active ? .47 : .68), rec.cast ? .77 : 0, rec.cast ? 3.47 : 4.52);
+            rec.root.rotation.y = 0;
+          }
+        }
+        if (rec.cast) {
+          const gesture = active ? (active === 'bed_kiss' ? 'smooch' : 'cuddle') : null;
+          const duration = active === 'bed_cuddle' ? 4500 : 3200;
+          rec.cast.update({ time: now / 1000, still: motion === 'still' && !active,
+            stance: bedroom && active !== 'bed_kiss' ? 'seat' : undefined, gesture,
+            age: active ? (motion === 'still' ? duration / 2000 : (duration - (bedUntil - bedNow)) / 1000) : 0, extra: active ? { side: -side } : null });
+          if (active) { want = 2; shadowDirty = true; }
+        } else rec.mixer.update(dt);
       }
       if (shadowDirty && renderer) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
       void now;
@@ -758,6 +844,10 @@ export function createInterior({ renderer = null } = {}) {
       ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
       let best = null;
       const consider = (b, out) => { if (ray.ray.intersectBox(b, hit)) { const d = hit.distanceTo(ray.ray.origin); if (!best || d < best.d) best = { d, out }; } };
+      if (bedroom) {
+        for (const [id, bounds] of bedroomPicks) consider(bounds, { kind: 'spot', id });
+        return best?.out ?? null;
+      }
       for (const [id, r] of items) consider(r.box, { kind: 'item', id, def: r.def });
       for (const [id, b] of spotBoxes) consider(b, spotItem.has(id) ? { kind: 'spot', id, item: spotItem.get(id) } : { kind: 'spot', id });
       if (visit.phase !== 'none' && grandmaInside) consider(grandmaBox, { kind: 'spot', id: 'grandma' });

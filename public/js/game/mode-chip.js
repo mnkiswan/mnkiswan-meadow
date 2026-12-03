@@ -32,6 +32,7 @@ const CSS = `
 @media (max-width: 600px), (max-height: 500px) {
   .mode-chip { top: calc(var(--sat, 0px) + 108px); padding: 4px 6px 4px 12px; gap: 8px; }
   .mode-chip .mc-text { font-size: .9375rem; line-height: 1.2; }
+  .mode-chip.tone-home { flex-wrap: wrap; border-radius: var(--r-panel, 16px); }
 }
 @media (prefers-reduced-motion: reduce) { body:not(.motion-set) .mode-chip { animation: none; } }
 body.motion-reduced .mode-chip { animation: none; }
@@ -76,23 +77,29 @@ export function createModeChip({ hud, input = () => 'mouse' }) {
   more.type = 'button';
   more.className = 'btn btn--small btn--sky';
   more.hidden = true;
-  el.append(ico, text, more, btn);
+  const other = more.cloneNode();
+  el.append(ico, text, other, more, btn);
   layer.append(el);
   hud.append(layer);
   let key = null;
   let fn = null;
   let fn2 = null;
+  let fn3 = null;
   btn.addEventListener('click', () => { if (fn) fn(); });
   more.addEventListener('click', () => { if (fn2) fn2(); });
+  other.addEventListener('click', () => { if (fn3) fn3(); });
 
   return {
     get key() { return key; },
     el,
-    show(k, { text: t, icon = null, action = null, extra = null, tone = '' } = {}) {
+    show(k, { text: t, icon = null, action = null, extra = null, secondary = null, tone = '' } = {}) {
       key = k;
       fn = action ? action.fn : null;
       fn2 = extra ? extra.fn : null;
       more.hidden = !extra;
+      fn3 = secondary ? secondary.fn : null;
+      other.hidden = !secondary;
+      if (secondary && other.textContent !== secondary.label) other.textContent = secondary.label;
       if (extra && more.textContent !== extra.label) more.textContent = extra.label;
       el.className = `mode-chip paper${tone ? ` tone-${tone}` : ''}${input() === 'touch' ? ' touch' : ''}`;
       ico.innerHTML = icon && ICONS[icon] ? ICONS[icon] : '';
@@ -106,6 +113,7 @@ export function createModeChip({ hud, input = () => 'mouse' }) {
       key = null;
       fn = null;
       fn2 = null;
+      fn3 = null;
       el.hidden = true;
     },
   };

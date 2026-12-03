@@ -171,6 +171,29 @@ test('goodnight: both at the farmhouse within 30 s: a Spark and a Heart each, on
   valid(s);
 });
 
+test('bedroom moments require restoration, both farmers present and matching invitations', () => {
+  const s = farmAt(34);
+  runDue(s, T0);
+  const id = house(s);
+  const together = { ...at(0), bedroom: ['p1', 'p2'] };
+  const alone = { ...at(0), bedroom: ['p1'] };
+  const cuddle = { kind: 'bed_cuddle', id };
+  assert.equal(act(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: together }).code, ERR.LOCKED);
+  s.farm.restore.farmhouse = { s: {}, b: {}, done: T0 };
+  assert.equal(act(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: alone }).code, ERR.NOT_READY);
+  const waiting = actOk(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: together });
+  assert.equal(evs(waiting, 'homeMoment').length, 0);
+  assert.equal(act(s, 'homeMoment', cuddle, { pid: 'p2', now: T0 + 1000, ext: alone }).code, ERR.NOT_READY);
+  const accepted = actOk(s, 'homeMoment', cuddle, { pid: 'p2', now: T0 + 2000, ext: together });
+  assert.deepEqual(evs(accepted, 'homeMoment').map((event) => [event.kind, event.a, event.b, event.hearts]),
+    [['bed_cuddle', 'p1', 'p2', 0]]);
+  const kiss = { kind: 'bed_kiss', id };
+  const first = actOk(s, 'homeMoment', kiss, { pid: 'p2', now: T0 + 3000, ext: together });
+  assert.equal(evs(first, 'homeMoment').length, 0);
+  const second = actOk(s, 'homeMoment', kiss, { pid: 'p1', now: T0 + 4000, ext: together });
+  assert.equal(evs(second, 'homeMoment')[0].kind, 'bed_kiss');
+});
+
 test('date: a candlelit dinner serves one dish from the Barn, 2 Hearts each; no dish, no date', () => {
   const s = farmAt(4);
   runDue(s, T0);

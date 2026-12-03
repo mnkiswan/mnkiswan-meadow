@@ -81,7 +81,7 @@
 //   errText(code) -> friendly sentence
 //
 // Store topics used: wallet, xp, inventory, players, objects, '*'.
-import { defOf } from '../../../shared/content/index.js';
+import { COOP, defOf } from '../../../shared/content/index.js';
 import { SLOT_COLORS } from '../../../shared/content/config.js';
 import { ERR, SOFT, cleanName } from '../../../shared/net/protocol.js';
 import { h, icon, svgIcon, focusables, fmt as fmtNum, fmtDuration, playerVars, ensureStylesheet, touchText, touchPlayer, tabCue } from './dom.js';
@@ -1154,7 +1154,7 @@ function onFx(ev, by) {
     case 'momentWait':
       // the partner chose a hug / kiss / slow dance: say who and how to answer (the same choice on the emote wheel)
       // 2026-12-03: one press on the toast answers it (no hunting for the same emote on the wheel within 10 s)
-      if (other && ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'goodnight', 'date', 'piggyback', 'feed', 'anniversary'].includes(ev.kind)) {
+      if (other && ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'goodnight', 'date', 'piggyback', 'feed', 'anniversary', ...COOP.home.bedroom].includes(ev.kind)) {
         mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), {
           kind: 'love', ms: 9000,
           action: { label: t(`shell.moment.answer.${ev.kind}`), fn: () => (S.controller.romance ? S.controller.romance(ev.kind) : S.controller.emote?.(ev.kind)) },
@@ -1166,6 +1166,10 @@ function onFx(ev, by) {
       const me = S.store.pid;
       if (ev.a !== me && ev.b !== me) return;
       const partner = ev.a === me ? ev.b : ev.a;
+      if (COOP.home.bedroom.includes(ev.kind)) {
+        S.controller.interior.playBedroomMoment(ev.kind);
+        return;
+      }
       const name = st?.players?.[partner]?.name ?? t('common.partner');
       import('./romance.js').then((m) => m.fadeToBlack(ev.kind, { name, dish: ev.dish ? N(ev.dish) : null, ann: ev.ann ?? null, annN: ev.n ?? null }));
       return;
