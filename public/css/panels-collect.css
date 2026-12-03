@@ -506,12 +506,3 @@ body.motion-reduced .pc-breed, body.motion-reduced .pc-breed:hover { transition:
 /* wave 5: where a pet is by day (following its farmer, or staying home) and the "Stay home" / "Come with me" button */
 .pc-pet-where { margin: 0; padding: 6px 10px; border-radius: 10px; background: #FFF1DA; font: 700 .875rem/1.3 var(--font-ui); color: #5A3A1A; }
 .pc-pet-where[data-stay="home"] { background: #E6F2FF; color: #1C4A73; }
-
-.pc-dog-play { margin-top: 12px; padding-top: 10px; border-top: 1px solid currentColor; }
-.pc-dog-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.pc-dog-buttons button { min-height: 44px; }
-.pc-dog-status { margin: 8px 0; }
-.pc-dog-lane { display: grid; grid-template-columns: 5em 1fr; align-items: center; gap: 8px; margin-top: 5px; }
-.pc-dog-play [hidden] { display: none; }
-.pc-dog-play progress, .pc-dog-aim { width: 100%; }
-.pc-dog-aim { height: 20px; background: linear-gradient(to right, #d6be92 55%, #6e9c56 55% 80%, #d6be92 80%); }

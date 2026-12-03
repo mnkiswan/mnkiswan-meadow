@@ -206,7 +206,7 @@ export function petsAsleep(phase, k = 0, was = false) {
   if (phase === 'dusk') return was ? k > 0.35 : k > 0.55;
   return false;
 }
-const PET_EVENTS = new Set(['petAdopted', 'petPetted', 'petFed', 'petFind', 'petTreasure', 'petBreed', 'petStay']);
+const PET_EVENTS = new Set(['petAdopted', 'petPetted', 'dogPlayed', 'petFed', 'petFind', 'petTreasure', 'petBreed', 'petStay']);
 
 /** Wave 5 (owner wish L2-3, "Stay home" / "Come with me"; rules `players[pid].pet.stay === true`): what a pet that stays
  *  home does, from server time so both screens agree: `greet` while its farmer is within STAY.greet m (stands, faces them,
@@ -1653,14 +1653,14 @@ export function createAvatarsView(layers, overlay, toScreen) {
       return;
     }
     // a sleeping pet that is petted or fed wakes for a little while (then goes back to bed)
-    if (p && (p.asleep || p.lying) && (ev.e === 'petPetted' || ev.e === 'petFed' || ev.e === 'petFind' || ev.e === 'petTreasure')) { p.wakeUntil = clock + 12; wake(p); }
+    if (p && (p.asleep || p.lying) && (ev.e === 'petPetted' || ev.e === 'dogPlayed' || ev.e === 'petFed' || ev.e === 'petFind' || ev.e === 'petTreasure')) { p.wakeUntil = clock + 12; wake(p); }
     const pos = p && p.placed ? new THREE.Vector3(p.x, 0, p.z) : null;
     if (ev.e === 'petAdopted') {
       const o = av.get(ev.pid);
       if (fx && o && o.pose) fx.play({ e: 'joined', pid: ev.pid }, new THREE.Vector3(o.root.position.x, 0, o.root.position.z));
     }
     if (!p) return;
-    if (ev.e === 'petPetted') { petOnce(p, p.kind === 'dog' ? 'Jump' : null); p.wagUntil = clock + 3; }
+    if (ev.e === 'petPetted' || ev.e === 'dogPlayed') { petOnce(p, p.kind === 'dog' ? 'Jump' : null); p.wagUntil = clock + 3; }
     else if (ev.e === 'petFed') petOnce(p, p.kind === 'dog' ? 'Eat' : null);
     else if (ev.e === 'petFind' || ev.e === 'petTreasure') {
       petOnce(p, p.kind === 'dog' ? 'Eat' : null);
@@ -1669,7 +1669,7 @@ export function createAvatarsView(layers, overlay, toScreen) {
     if (fx && pos) fx.play(ev, pos);
     // the farmer who petted or fed it bends down to it (act() works in tiles; it aims at the tile centre)
     const by = ev.by && av.get(ev.by);
-    if (by && (ev.e === 'petPetted' || ev.e === 'petFed')) {
+    if (by && (ev.e === 'petPetted' || ev.e === 'dogPlayed' || ev.e === 'petFed')) {
       act(ev.by, { x: p.x / TILE_M - 0.5, z: p.z / TILE_M - 0.5 });
       by.faceTo = Math.atan2(p.x - by.root.position.x, p.z - by.root.position.z);   // held until the gesture ends
     }

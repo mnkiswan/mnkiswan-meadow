@@ -1431,31 +1431,43 @@ export function createTips(S) {
     if (pin) placeAt(pin.x, pin.y - 16);
     else placeAt(mouse.x, mouse.y - 16);
   }
-  /**
-   * A pet's card (wave 5): its face, whose it is, where it is; on my own pet, where the card can be acted on (a touch
-   * card, a clicked card), "Stay home" / "Come with me" (the rules' petStay; built once per pet, refreshed in place).
-   */
-  let stayBtn = null;       // { owner, el, label }
+  /** The pinned world card keeps pet care and play available to both farmers. */
+  let stayBtn = null;
   function renderPet(pt) {
-    const actionable = S.controller?.input === 'touch' || Boolean(pin && pin.id === pickKey(worldPick));
-    const btn = (pt.mine || stayForOthers()) && actionable && can5('petStay') ? stayButton(pt) : null;
-    if (!btn) stayBtn = null;
+    const actionable = Boolean(pin && pin.id === pickKey(worldPick));
+    const stay = (pt.mine || stayForOthers()) && actionable && can5('petStay') ? stayButton(pt) : null;
+    if (!stay) stayBtn = null;
+    const actions = actionable ? h('div.tip-pet-actions',
+      petAction(pt, 'petPet', 'home.pets.pet'),
+      petAction(pt, 'feedPet', 'hud.pet.feed'),
+      pt.face.kind === 'dog' ? petAction(pt, 'playWithDog', 'hud.pet.play') : null,
+      stay) : null;
+    const focused = tip.contains(document.activeElement) ? document.activeElement.dataset.petAction : null;
     tip.className = 'tip wtip wtip-pet';
-    tip.replaceChildren(...[
+    tip.replaceChildren(
       h('div.t', h('span.tip-pet-face', petFace(pt.face.kind, pt.face.breed, { size: 34 })), pt.title),
       ...pt.lines.map((l) => h('div.s', l)),
-      btn,
-    ].filter(Boolean));
-    tip.classList.toggle('has-act', Boolean(btn));
+      ...(actions ? [actions] : []));
+    if (focused) tip.querySelector(`[data-pet-action="${focused}"]`)?.focus({ preventScroll: true });
+    tip.classList.toggle('has-act', actionable);
     tip.classList.toggle('pinned', Boolean(pin));
     tip.hidden = false;
     if (pin) placeAt(pin.x, pin.y - 16);
     else placeAt(mouse.x, mouse.y - 16);
   }
+  function petAction(pt, type, label) {
+    return h('button.btn.btn--paper.btn--small.tip-act', { type: 'button', dataset: { petAction: type },
+      on: { click: (event) => {
+        event.stopPropagation();
+        const { px, pz } = worldPick ?? {};
+        const at = Number.isFinite(px) && Number.isFinite(pz) ? { x: Math.floor(px), z: Math.floor(pz) } : null;
+        S.controller?.do?.(type, { owner: pt.owner }, at);
+      } } }, tt(label));
+  }
   function stayButton(pt) {
     if (!stayBtn || stayBtn.owner !== pt.owner) {
       const label = h('span');
-      const el = h('button.btn.btn--paper.btn--small.tip-act.tip-stay', { type: 'button' }, label);
+      const el = h('button.btn.btn--paper.btn--small.tip-act.tip-stay', { type: 'button', dataset: { petAction: 'stay' } }, label);
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         const st = S.store.state;
@@ -1508,8 +1520,8 @@ export function createTips(S) {
     const same = pick && worldPick && pickKey(pick) === pickKey(worldPick);
     worldPick = pick && (pick.kind === 'object' || isPet(pick) || weedHint(pick)) ? pick : null;
     if (!worldPick) { if (!hudEl) hide(); return; }
-    // the Hand clicked my own pet (wave 5): its card stays where it was clicked, with "Stay home" / "Come with me"
-    if (pick.card && isPet(pick) && S.controller?.input !== 'touch' && !hudEl) {
+    // Clicking or tapping either pet pins the buttons where the player can reach them.
+    if (pick.card && isPet(pick) && !hudEl) {
       pin = { id: pickKey(pick), x: mouse.x, y: mouse.y };
       renderWorld();
       worldTimer = setInterval(renderWorld, 1000);

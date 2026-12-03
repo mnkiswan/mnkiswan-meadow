@@ -24,6 +24,19 @@ test('each player adopts one pet from L10 and names it', () => {
   assert.deepEqual(validateState(s), []);
 });
 
+test('either farmer can play with the same dog repeatedly without changing pet care', () => {
+  const s = farmAt(10);
+  must(s, 'adoptPet', { kind: 'dog', name: 'Rex' });
+  must(s, 'adoptPet', { kind: 'cat', name: 'Mitzi' }, { pid: 'p2' });
+  const pet = structuredClone(s.players.p1.pet);
+  for (const pid of ['p1', 'p2', 'p2']) {
+    const result = must(s, 'playWithDog', { owner: 'p1' }, { pid });
+    assert.deepEqual(evs(result, 'dogPlayed'), [{ e: 'dogPlayed', pid: 'p1', by: pid }]);
+  }
+  assert.deepEqual(s.players.p1.pet, pet);
+  assert.equal(run(s, 'playWithDog', { owner: 'p2' }).code, 'NOT_FOUND');
+});
+
 test('one treat a day (anyone may give it); the find comes the next morning, once', () => {
   const s = farmAt(10);
   must(s, 'adoptPet', { kind: 'dog', name: 'Rex' });

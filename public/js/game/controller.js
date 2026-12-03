@@ -916,62 +916,12 @@ export function createController({
     }
   }
 
-  /**
-   * The Hand on a pet (M1b, GDD §3.4 Pets; render-life's pick names its owner: `kind: 'pet'` or `pet: ownerPid`): pet
-   * it once today, else give it today's treat (a treat under Keep N asks first), else say why nothing happens.
-   */
+  /** Open the same pet actions on a click or tap, for either farmer's pet. */
   function petClick(p) {
     const owner = p.owner ?? p.pet;
-    if (tool.id !== 'hand' || typeof owner !== 'string' || !store.ready) return null;
-    // night (wave 4, wish 4): render-world's pick says the pet sleeps in its doghouse or basket; a pat or a treat still
-    // counts (the day's cuddle is never lost to the clock), with a sleepy snore and a 💤 line instead of a woof
-    const asleep = p.asleep === true;
-    const petName = store.state.players[owner]?.pet?.name ?? i18n.t('game.pet.the');
-    let refusal = null;
-    for (const [type, args] of [['petPet', { owner }], ['feedPet', { owner }]]) {
-      if (!ACTIONS[type]) continue;
-      const code = canRun(store, type, args);
-      if (code === null) {
-        const res = perform({ verb: type, type, args }, null, performance.now());
-        if (res.ok && Number.isFinite(p.px)) avatar.walkTo(Math.floor(p.px), Math.floor(p.pz), 1, 1);
-        if (res.ok && asleep) {
-          audio?.play('snore', { gain: 0.6 });
-          toast(i18n.t(type === 'feedPet' ? 'game.pet.sleepyTreat' : 'game.pet.sleepyPat', { name: petName }), {});
-        }
-        if (res.ok) petCard(p, owner);
-        return res;
-      }
-      if (code !== ERR.ALREADY_DONE) refusal ??= { type, args, code };
-    }
-    if (refusal && SOFT.has(refusal.code)) { toast(refusal.code, { type: refusal.type, args: refusal.args }); return null; }
-    if (refusal && [ERR.LOCKED, ERR.NOT_FOUND, ERR.UNKNOWN_ACTION].includes(refusal.code)) {
-      invalid(null, null);
-      return null;
-    }
-    const name = petName;
-    if (asleep && !(refusal && (SOFT.has(refusal.code) || [ERR.LOCKED, ERR.NOT_FOUND, ERR.UNKNOWN_ACTION].includes(refusal.code)))) {
-      audio?.play('snore', { gain: 0.7 });
-      toast(i18n.t('game.pet.asleep', { name }), {});
-      return null;
-    }
-    const treat = refusal && refusal.code === ERR.NO_ITEMS;
-    // my own pet with a mouse (wave 5): its card says the day's cuddle is done and holds "Stay home" / "Come with me"
-    if (!treat && petCard(p, owner)) return null;
-    toast(treat ? i18n.t('game.pet.wantsTreat', { name })
-      : refusal && refusal.code === ERR.NOT_READY ? i18n.t('game.pet.busy', { name })
-        : i18n.t('game.pet.doneToday', { name }), {});
-    invalid(null, null);
-    return null;
-  }
-
-  /**
-   * The Hand clicked my own pet with a mouse (wave 5, the dog's "Stay home"): the ui pins its card where it was clicked,
-   * with the command (a finger's long press shows the same card). True when the card was asked for.
-   */
-  function petCard(p, owner) {
-    if (input === 'touch' || owner !== me() || !store.state?.players?.[owner]?.pet) return false;
+    if (tool.id !== 'hand' || typeof owner !== 'string' || !store.ready || !store.state.players[owner]?.pet) return null;
     emit('hover', { ...p, kind: 'pet', owner, card: true });
-    return true;
+    return null;
   }
 
   /** A click that started no stroke: open a panel, sit, or explain why nothing happened. */

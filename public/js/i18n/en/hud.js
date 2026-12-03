@@ -109,6 +109,8 @@ export default {
   'hud.fert.make': 'Make Fertilizer at the Compost Bin',
   'hud.fert.makeHow': 'Make Fertilizer at the Compost Bin ({how})',
   // wave 5: a pet's world card (hud.js petTip)
+  'hud.pet.feed': 'Feed',
+  'hud.pet.play': 'Play together',
   'hud.pet.asleep': 'Asleep 💤 till morning',
   'hud.pet.stays': 'Stays home by its {home} 🏠',
   'hud.pet.staysAny': 'Stays home 🏠',
