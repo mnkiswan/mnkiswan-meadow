@@ -178,18 +178,37 @@ test('bedroom moments work on a level-one farm after both farmers accept', () =>
   const together = { ...at(0), bedroom: ['p1', 'p2'] };
   const alone = { ...at(0), bedroom: ['p1'] };
   const cuddle = { kind: 'bed_cuddle', id };
-  assert.equal(act(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: alone }).code, ERR.NOT_READY);
-  const waiting = actOk(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: together });
+  const outside = { ...at(0), bedroom: ['p2'] };
+  // asking needs me in the bedroom; the partner may still be out on the farm (their "yes" walks them in: 2026-12-04)
+  assert.equal(act(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: outside }).code, ERR.NOT_READY);
+  const waiting = actOk(s, 'homeMoment', cuddle, { pid: 'p1', now: T0, ext: alone });
   assert.equal(evs(waiting, 'homeMoment').length, 0);
+  // saying yes needs the two of us there
   assert.equal(act(s, 'homeMoment', cuddle, { pid: 'p2', now: T0 + 1000, ext: alone }).code, ERR.NOT_READY);
+  const h1 = s.players.p1.hearts ?? 0;
   const accepted = actOk(s, 'homeMoment', cuddle, { pid: 'p2', now: T0 + 2000, ext: together });
   assert.deepEqual(evs(accepted, 'homeMoment').map((event) => [event.kind, event.a, event.b, event.hearts]),
-    [['bed_cuddle', 'p1', 'p2', 0]]);
+    [['bed_cuddle', 'p1', 'p2', 1]]);
+  assert.equal(s.players.p1.hearts, h1 + 1, 'the first cuddle of the day warms the love level');
   const kiss = { kind: 'bed_kiss', id };
   const first = actOk(s, 'homeMoment', kiss, { pid: 'p2', now: T0 + 3000, ext: together });
   assert.equal(evs(first, 'homeMoment').length, 0);
   const second = actOk(s, 'homeMoment', kiss, { pid: 'p1', now: T0 + 4000, ext: together });
   assert.equal(evs(second, 'homeMoment')[0].kind, 'bed_kiss');
+  // endless: a second cuddle the same day still plays, without more Hearts
+  actOk(s, 'homeMoment', cuddle, { pid: 'p2', now: T0 + 5000, ext: together });
+  const again = actOk(s, 'homeMoment', cuddle, { pid: 'p1', now: T0 + 6000, ext: together });
+  assert.deepEqual(evs(again, 'homeMoment').map((event) => [event.kind, event.hearts]), [['bed_cuddle', 0]]);
+  // the night together: 3 Hearts each and well rested (the goodnight Spark)
+  const night = { kind: 'bed_night', id };
+  const h2 = s.players.p2.hearts ?? 0;
+  actOk(s, 'homeMoment', night, { pid: 'p1', now: T0 + 7000, ext: together });
+  const slept = actOk(s, 'homeMoment', night, { pid: 'p2', now: T0 + 8000, ext: together });
+  assert.equal(evs(slept, 'homeMoment')[0].hearts, COOP.home.bedHearts.bed_night);
+  assert.equal(s.players.p2.hearts, h2 + COOP.home.bedHearts.bed_night);
+  assert.ok(s.players.p1.spark >= T0 + 8000 + COOP.home.bedNight.sparkMs - 1);
+  for (const kind of COOP.home.bedroom) assert.ok(COOP.home.kinds.includes(kind), `${kind} is a home moment`);
+  valid(s);
 });
 
 test('date: a candlelit dinner serves one dish from the Barn, 2 Hearts each; no dish, no date', () => {

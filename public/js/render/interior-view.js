@@ -27,7 +27,7 @@
 import * as THREE from 'three';
 import { MEADOW_CAST, animationRig, farmerBody } from '../../../shared/content/cast.js';
 import { loadCastSkin } from './cast-skin.js';
-import { bedroomPose, BEDROOM_GESTURE, GESTURE_TIME } from './cast-motion.js';
+import { bedroomPose, BEDROOM_GESTURE, BEDROOM_LYING, GESTURE_TIME } from './cast-motion.js';
 import { defOf, INTERIOR, CONTENT } from '../../../shared/content/index.js';
 import { box, cyl, cone, ball, gable, ring, merge, geoPart } from './world-kit.js';
 import { models } from './models.js';
@@ -76,6 +76,7 @@ export const SPOTS = Object.freeze({
 const DRESSER_BOX = Object.freeze([LAYOUT.dresser - 0.9, 0, 0, LAYOUT.dresser + 0.9, 2.4, 0.65]);
 
 const W = ROOM.w; const D = ROOM.d; const H = ROOM.h;
+const smoothK = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 const hash = (i, k) => {
   let h = Math.imul(i | 0, 2654435761) ^ Math.imul(k | 0, 1597334677);
   h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
@@ -461,6 +462,8 @@ export function createInterior({ renderer = null } = {}) {
   // rule), so every turn re-fits the room to the screen and keeps the zoom
   const cam = { yaw: Math.PI / 4, goalYaw: Math.PI / 4, dist: 14.5, goalDist: 14.5, pitch: 0.62, aspect: 16 / 9, zoomK: 1 };
   const LIM = { yaw: [0.42, 1.15], dist: [8, 48], zoomK: 1.12 };
+  // the bedroom's own framing (2026-12-04): the bed fills the screen; Q / E turn a little either way, the wheel zooms
+  const BED_CAM = { yaw: .3, dist: 9.4, distTall: 13.5, yawLim: [-.35, .95], zoomK: [.62, 1.45] };
 
   // light: warm sky and wood-brown bounce, the window's daylight (one static shadow map), the fire, the lamps
   const hemi = new THREE.HemisphereLight('#FFE9CC', '#5A3F2A', 1.15);
@@ -494,6 +497,23 @@ export function createInterior({ renderer = null } = {}) {
   const bedLight = new THREE.PointLight('#FFC38A', 0, 8, 1.7);
   bedLight.position.set(5, 2.2, 3.7);
   scene.add(bedLight);
+  // 2026-12-04: a soft rose fill from the front so the couple on the bed reads (the room was near black), the quilt
+  // they slip under for the lying moments, and two pillows for the pillow fight
+  const bedFill = new THREE.PointLight('#FFB3C1', 0, 9, 1.4);
+  bedFill.position.set(5.6, 2.6, 6.2);
+  scene.add(bedFill);
+  const quiltMat = new THREE.MeshStandardMaterial({ color: '#B05A7A', roughness: .85 });
+  // over the two of them from the shoulders down (they lie with their heads on the pillows, feet to the front)
+  const quilt = new THREE.Mesh(new THREE.BoxGeometry(2.42, .16, 1.35), quiltMat);
+  quilt.position.set(5, 1.04, 2.9);
+  quilt.castShadow = quilt.receiveShadow = true;
+  quilt.visible = false;
+  scene.add(quilt);
+  const pillowMat = new THREE.MeshStandardMaterial({ color: '#FFF5E8', roughness: .9 });
+  const pillows = [0, 1].map(() => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.5, .16, .32), pillowMat);
+    m.castShadow = true; m.visible = false; scene.add(m); return m;
+  });
   const bedroomPicks = [
     ['bed', new THREE.Box3(new THREE.Vector3(3.62, 0, .94), new THREE.Vector3(6.38, 1.44, 3.54))],
     ['hall', new THREE.Box3(new THREE.Vector3(8.08, 0, -.05), new THREE.Vector3(9.62, 2.33, .25))],
@@ -626,6 +646,12 @@ export function createInterior({ renderer = null } = {}) {
   }
   /** Aim the camera's goals at the framing for its goal yaw and the player's zoom (`snap`: go there now). */
   function setGoals(snap = false) {
+    if (bedroom) {
+      cam.goalDist = (cam.aspect < 1 ? BED_CAM.distTall : BED_CAM.dist) * cam.zoomK;
+      goalT.set(5, cam.aspect < 1 ? 1.05 : .95, 2.75);
+      if (snap) { cam.yaw = cam.goalYaw; cam.dist = cam.goalDist; target.copy(goalT); placeCamera(); }
+      return;
+    }
     const f = fitFor(cam.goalYaw);
     cam.goalDist = Math.max(LIM.dist[0], f.d * cam.zoomK);
     goalT.copy(f.t);
@@ -763,6 +789,12 @@ export function createInterior({ renderer = null } = {}) {
       bedMoment = null;
       room.visible = furniture.mesh.visible = glass.visible = flames.visible = !on;
       bedroomMesh.visible = on;
+      quilt.visible = false;
+      for (const pl of pillows) pl.visible = false;
+      // the bedroom camera looks at the bed from the front, close: the two sit side by side facing it
+      cam.goalYaw = on ? BED_CAM.yaw : Math.PI / 4;
+      cam.zoomK = 1;
+      setGoals();
       const photos = scene.getObjectByName('memory-photos');
       if (photos) photos.visible = !on;
       for (const g of glows) g.visible = !on;
@@ -771,7 +803,7 @@ export function createInterior({ renderer = null } = {}) {
     },
     bedroomMoment({ kind, a, b }, startAt) {
       if (!bedroom || !Object.hasOwn(BEDROOM_GESTURE, kind)) return;
-      bedMoment = { kind, players: [a, b] };
+      bedMoment = { kind, players: [a, b], a };
       bedStarts = startAt;
       refreshFigures();
     },
@@ -790,7 +822,7 @@ export function createInterior({ renderer = null } = {}) {
       if (motion === 'still') dt = 0;
       clock += dt;
       let want = motion === 'still' ? 0 : 1;          // the fire and the breathing farmers: ambient
-      const night = bedroom ? 1 : sky?.night || 0;
+      const night = bedroom ? .72 : sky?.night || 0;
       // the camera eases to its goal (in 'still' it goes there at once)
       const dy = cam.goalYaw - cam.yaw; const dd = cam.goalDist - cam.dist; const dt2 = goalT.distanceToSquared(target);
       if (Math.abs(dy) > 1e-4 || Math.abs(dd) > 1e-3 || dt2 > 1e-6) {
@@ -801,7 +833,10 @@ export function createInterior({ renderer = null } = {}) {
       const fl = 0.86 + 0.08 * Math.sin(clock * 9.1) + 0.06 * Math.sin(clock * 23.7 + 1.3);
       flames.children.forEach((m, i) => { m.scale.set(1, fl + 0.08 * Math.sin(clock * (7 + i * 3) + i), 1); m.position.y = m.userData.base + 0.02 * Math.sin(clock * 11 + i); });
       fireLight.intensity = bedroom ? 0 : (7 + 5 * night) * fl;
-      bedLight.intensity = bedroom ? 12 : 0;
+      // the night together dims the lamp as they lie down (the screen then fades to black: ui/romance.js)
+      const nightK = bedroom && bedMoment?.kind === 'bed_night' ? smoothK(((momentNow - bedStarts) / 1000 - 1) / 2.5) : 0;
+      bedLight.intensity = bedroom ? 16 * (1 - .6 * nightK) : 0;
+      bedFill.intensity = bedroom ? 9 * (1 - .7 * nightK) : 0;
       fireGlow.material.opacity = 0.55 + 0.25 * fl;
       for (const g of glows) if (g.userData.k === 0) g.material.opacity = 0.15 + 0.75 * night;
       hemi.intensity = 1.15 - 0.55 * night;
@@ -825,24 +860,49 @@ export function createInterior({ renderer = null } = {}) {
         refreshFigures();
       }
       if (bedroom && bedMoment) want = 2;
+      let lying = 0;
+      const pillowAt = [];
       for (const [key, rec] of figures) {
         if (!rec.mixer || !rec.root.visible) continue;
+        const pid = key.slice(2);
         const side = key === 'p:p1' ? -1 : 1;
-        const paired = bedroom ? bedroomPose(bedMoment?.kind, elapsed, side, motion === 'still') : null;
+        const role = bedMoment ? (bedMoment.a === pid ? 'a' : 'b') : undefined;
+        const paired = bedroom ? bedroomPose(bedMoment?.kind, elapsed, side, motion === 'still', role) : null;
         if (paired) {
           rec.root.position.set(paired.x, rec.cast ? paired.y : 0, rec.cast ? paired.z : 4.52);
-          if (rec.cast) rec.root.rotation.set(0, paired.yaw, 0);
+          if (paired.lie > 0) {
+            // lying down: turn to face the partner (about the body's own up), then lie back onto the bed (the head
+            // toward the pillows at the back); XYZ order applies the turn first and the lie last
+            lying = Math.max(lying, paired.lie);
+            rec.root.rotation.set(-Math.PI / 2 * paired.lie, paired.roll * Math.PI / 2 * paired.lie, 0);
+            shadowDirty = true;
+          } else if (rec.cast) rec.root.rotation.set(0, paired.yaw, 0);
           else {
             const lean = paired.extra?.approach ?? 0;
             rec.root.rotation.set(.14 * lean, paired.yaw, side * .16 * lean);
             if (paired.active) shadowDirty = true;
           }
+          if (paired.gesture === 'bedPillow') {
+            const up = (1 + (paired.extra?.swing ?? 0)) / 2;
+            const k = paired.extra?.approach ?? 0;
+            const f = paired.yaw;
+            pillowAt.push([paired.x + Math.sin(f) * (.35 + (1 - up) * .25) * k, paired.y + .95 + up * .55 * k, paired.z + Math.cos(f) * (.35 + (1 - up) * .25) * k, f, up]);
+          }
         }
         if (rec.cast) {
           rec.cast.update({ time: now / 1000, still: motion === 'still' && !paired?.active,
-            stance: bedroom ? 'seat' : undefined, gesture: paired?.gesture, age: paired?.age, extra: paired?.extra });
+            stance: bedroom ? (paired?.stance ?? 'seat') : undefined, gesture: paired?.gesture, age: paired?.age, extra: paired?.extra });
           if (paired?.active) shadowDirty = true;
         } else rec.mixer.update(dt);
+      }
+      // the quilt comes up over the two of them as they lie down (and goes back as they sit up)
+      const quiltOn = bedroom && lying > .55;
+      if (quilt.visible !== quiltOn) { quilt.visible = quiltOn; shadowDirty = true; }
+      if (quiltOn) { quilt.scale.set(1, 1, Math.min(1, (lying - .55) / .45 + .05)); quilt.position.z = 3.7 - .65 * quilt.scale.z; }
+      for (let i = 0; i < pillows.length; i++) {
+        const at = pillowAt[i];
+        pillows[i].visible = Boolean(at);
+        if (at) { pillows[i].position.set(at[0], at[1], at[2]); pillows[i].rotation.set(-.6 + at[4] * 1.2, at[3], 0); }
       }
       if (shadowDirty && renderer) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
       void now;
@@ -915,9 +975,13 @@ export function createInterior({ renderer = null } = {}) {
       cellMark.material.color.set(valid ? '#58D66A' : '#E5534B');
       cellMark.visible = !p.wall;
     },
-    rotate(dir) { cam.goalYaw = Math.min(LIM.yaw[1], Math.max(LIM.yaw[0], cam.goalYaw + (dir > 0 ? 0.24 : -0.24))); setGoals(); },
+    rotate(dir) {
+      const lim = bedroom ? BED_CAM.yawLim : LIM.yaw;
+      cam.goalYaw = Math.min(lim[1], Math.max(lim[0], cam.goalYaw + (dir > 0 ? 0.24 : -0.24))); setGoals();
+    },
     zoom(f) {
       if (!Number.isFinite(f) || !(f > 0)) return;
+      if (bedroom) { cam.zoomK = Math.min(BED_CAM.zoomK[1], Math.max(BED_CAM.zoomK[0], cam.zoomK * f)); setGoals(); return; }
       const fit = fitFor(cam.goalYaw).d;
       cam.zoomK = Math.min(LIM.zoomK, Math.max(LIM.dist[0] / fit, cam.zoomK * f));
       setGoals();
@@ -938,7 +1002,7 @@ export function createInterior({ renderer = null } = {}) {
       camera.far = Math.max(80, cam.dist * 3);
       camera.updateProjectionMatrix();
     },
-    focus() { cam.goalYaw = Math.PI / 4; cam.zoomK = 1; setGoals(); },
+    focus() { cam.goalYaw = bedroom ? BED_CAM.yaw : Math.PI / 4; cam.zoomK = 1; setGoals(); },
     stats() { return { items: items.size, figures: [...figures].filter(([, r]) => r.root.visible).map(([k]) => k), visit: visit.phase, stop: visit.stop ?? null }; },
   };
 }

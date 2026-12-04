@@ -1609,6 +1609,12 @@ body.motion-reduced #boot.lifting { transition-duration: 1ms; }
 .romance-menu button:hover, .romance-menu button:focus-visible { background: #FFE6EC; outline: none; }
 .romance-menu button .ico { font-size: 1.5rem; line-height: 1; text-align: center; }
 .romance-menu button small { display: block; font-weight: 600; font-size: .75rem; color: var(--ink-500, #7A5A3A); }
+/* 2026-12-04: the bedside menu stands at the right edge (the bed stays in view) and is a little more compact */
+.romance-menu.bedside { width: 284px; max-height: min(82vh, 640px); background: rgba(255, 250, 244, .96); }
+.romance-menu.bedside button { min-height: 40px; margin: 1px 0; }
+.romance-menu.bedside button small { font-size: .7rem; }
+.romance-menu.bedside button[data-romance="bed_night"] { background: linear-gradient(90deg, #FFE1E8, #FFF1E6); }
+@media (max-width: 599px) { .romance-menu.bedside { width: auto; max-height: 46vh; } }
 
 /* Fade to black (2026-12-03): goodnight together and a candlelit date, on both farmers' screens */
 .romance-fade { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; background: #0B0710;

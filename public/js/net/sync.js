@@ -61,7 +61,13 @@ import { MSG, ERR, LIMITS } from '../../../shared/net/protocol.js';
 
 export const ALL = '*';
 
-const confirmedBedroom = (ev) => (ev.e === 'homeMoment' || ev.e === 'momentWait') && COOP.home.bedroom.includes(ev.kind);
+// The couple moments play from the server's confirmed events on BOTH screens (2026-12-04). The answering farmer's own
+// prediction cannot know whether the two stand close enough (ctx.ext.avatar is the server's), so it guessed "a new
+// invitation" (momentWait) and the real kiss / hug / slow dance, its hearts and its fade never played on the screen of
+// the one who said yes: the server's events of one's own action were dropped as "already predicted".
+const COUPLE_KINDS = new Set([...COOP.moments.kinds, ...COOP.home.kinds]);
+const confirmedBedroom = (ev) => ((ev.e === 'homeMoment' || ev.e === 'momentWait') && COUPLE_KINDS.has(ev.kind))
+  || (ev.e === 'moment' && COUPLE_KINDS.has(ev.kind)) || (ev.e === 'hearts' && COUPLE_KINDS.has(ev.why));
 
 /** Events that only ever play from a confirmed server delta: the rules' closed list (progress.js). */
 export { CELEBRATIONS };

@@ -19,6 +19,12 @@ export const ROMANCE_MENU = Object.freeze([
   ['letters', [['letter', '💌']]],
 ]);
 
+/** The bedside menu (2026-12-04): sweet, playful, then close; the night together last (a fade to black, 18+). */
+export const BEDROOM_MENU = Object.freeze([
+  ['bedroom', [['bed_cuddle', '🤗'], ['bed_hold', '🫶'], ['bed_kiss', '😘'], ['bed_forehead', '💗'], ['bed_whisper', '🤫'],
+    ['bed_massage', '💆'], ['bed_pillow', '🪶'], ['bed_spoon', '🛏️'], ['bed_night', '🕯️'], ['goodnight', '🌙']]],
+]);
+
 let open = null;
 
 export function openRomance({ controller, at = null, anchor = null, onClose = null, store = null, bedroom = false } = {}) {
@@ -62,7 +68,7 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
     status.textContent = invite.by === me ? t('game.room.inviteSent') : t(`shell.moment.wait.${invite.k}`, { name });
     box.append(status);
   }
-  const menu = bedroom ? [['bedroom', [['bed_cuddle', '♡'], ['bed_kiss', '♥'], ['goodnight', '🌙']]]] : ROMANCE_MENU;
+  const menu = bedroom ? BEDROOM_MENU : ROMANCE_MENU;
   for (const [group, rows] of menu) {
     const g = document.createElement('div');
     g.className = 'group';
@@ -119,8 +125,17 @@ export function openRomance({ controller, at = null, anchor = null, onClose = nu
   const y = at ? at.y : r ? r.top - 12 : innerHeight / 2;
   document.body.append(box);
   const bh = box.offsetHeight || 480;
-  box.style.left = `${Math.max(8, Math.min(innerWidth - 280, x))}px`;
-  box.style.top = `${Math.max(8, Math.min(innerHeight - bh - 8, r ? y - bh : y - bh / 2))}px`;
+  if (bedroom && !at && !r) {
+    // the bedside menu keeps the bed in view: a column at the right edge (a phone: the lower half, scrolling)
+    box.classList.add('bedside');
+    const phone = innerWidth < 600;
+    box.style.left = phone ? '8px' : `${Math.max(8, innerWidth - 300)}px`;
+    if (phone) { box.style.right = '8px'; box.style.top = `${Math.max(8, innerHeight - Math.min(bh, innerHeight * .46) - 96)}px`; }
+    else box.style.top = `${Math.max(76, Math.min(innerHeight - bh - 8, (innerHeight - bh) / 2))}px`;
+  } else {
+    box.style.left = `${Math.max(8, Math.min(innerWidth - 280, x))}px`;
+    box.style.top = `${Math.max(8, Math.min(innerHeight - bh - 8, r ? y - bh : y - bh / 2))}px`;
+  }
   const onKey = (e) => {
     const items = [...box.querySelectorAll('button')];
     const i = items.indexOf(document.activeElement);
@@ -156,13 +171,13 @@ export function fadeToBlack(kind, { name, dish = null, ms = 5600, delay = 3000, 
   scene.className = 'scene';
   // drawn with CSS (no emoji): a glowing crescent moon over twinkling stars, or two candles with flickering flames
   const big = document.createElement('div');
-  const candles = kind === 'date' || kind === 'anniversary';
+  const candles = kind === 'date' || kind === 'anniversary' || kind === 'night';
   big.className = candles ? 'art candles' : 'art moon';
   big.setAttribute('aria-hidden', 'true');
   if (candles) for (let i = 0; i < 2; i++) { const c = document.createElement('i'); c.className = 'candle'; c.append(document.createElement('b')); big.append(c); }
   else for (let i = 0; i < 7; i++) { const st = document.createElement('i'); st.className = `star s${i}`; big.append(st); }
   const line = document.createElement('span');
-  const key = ['date', 'anniversary'].includes(kind) ? kind : 'goodnight';
+  const key = ['date', 'anniversary', 'night'].includes(kind) ? kind : 'goodnight';
   line.textContent = kind === 'anniversary' ? t(`social.romance.fade.anniversary.${ann === 'year' ? 'year' : 'month'}`, { name, n: annN ?? 1 })
     : t(`social.romance.fade.${key}`, { name });
   const sub = document.createElement('small');
