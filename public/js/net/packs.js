@@ -128,6 +128,9 @@ export const FV_MAX = 3;
 export const FV_MAX_WAIT_MS = 60_000;
 /** Only on the self path: option 2's host is fast, and its first-view packs start before the welcome (the page hint). */
 const OWN_FILES = !PACK_ORIGIN;
+// The itch.io edition (tools/build-itch.mjs, <meta name="hh-packs-only">): every family loads as its pack. itch.io
+// allows 1000 files per web game, so that build ships the packs without their members as single files.
+const PACKS_ONLY = Boolean(globalThis.document?.querySelector?.('meta[name="hh-packs-only"]'));
 let firstFiles = new Map();     // URL path -> its place in the first view (0 = first)
 let firstLead = 0;              // the first `firstLead` of them start before the rest (the farmhouse and the barn)
 // `expect`: first-view paths a family decided to fetch alone whose request has not reached ownFile yet (its fromPack
@@ -300,8 +303,8 @@ function modeOf(hit) {
     m.paths?.add(hit.key);
     return m.promise;
   }
-  if (hit.id === 'audio') {
-    m = { promise: Promise.resolve('pack') };
+  if (hit.id === 'audio' || PACKS_ONLY) {
+    m = { promise: Promise.resolve('pack'), mode: 'pack' };
     modes.set(hit.id, m);
     return m.promise;
   }
