@@ -1485,6 +1485,36 @@ export const view = {
     return dockSeats().map((q) => ({ x: q.x / TILE_M, z: q.z / TILE_M, f: q.face }));
   },
 
+  /**
+   * A couple moment's close-up (2026-12-04): glide to the two farmers (x, z tiles: their midpoint) and come in close
+   * for `ms`, then go back to where the camera was, unless the player moved the camera meanwhile (then it stays theirs).
+   * The farm camera sits 55 m back by default: a kiss or a slow dance was a few pixels big.
+   */
+  momentCam(x, z, ms = 5000) {
+    if (!R || R.inside || !Number.isFinite(x) || !Number.isFinite(z)) return;
+    const c = R.cam.get();
+    if (!R.momentBack) R.momentBack = { x: c.tx / TILE_M, z: c.tz / TILE_M, dist: c.dist };
+    const want = Math.max(CAM.minDist + 4, 24);
+    this.focus(x, z);
+    if (c.dist > want + 0.5) R.cam.zoom(want / c.dist);
+    const at = { x, z, want };
+    clearTimeout(R.momentT);
+    R.momentT = setTimeout(() => {
+      const back = R?.momentBack;
+      if (!R || !back) return;
+      R.momentBack = null;
+      const now = R.cam.get();
+      const stayed = Math.abs(now.dist - at.want) < 2 && Math.hypot(now.tx / TILE_M - at.x, now.tz / TILE_M - at.z) < 4;
+      if (R.inside || !stayed) return;
+      R.cam.focus(back.x, back.z);
+      if (back.dist > now.dist + 0.5) R.cam.zoom(back.dist / now.dist);
+      dirty = true;
+      R.loop?.kick?.();
+    }, ms);
+    dirty = true;
+    R.loop?.kick?.();
+  },
+
   focus(x, z) {
     // mobile wave: with HUD insets the point lands in the middle of the free part of the screen, not under the HUD
     const off = this._insetShift();

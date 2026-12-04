@@ -1131,6 +1131,7 @@ export function createTips(S) {
   // a mouse click with the Hand on a growing crop pins its card where it was clicked (live requests 2026-10-04): the
   // pointer can travel to the card's buttons; another click, Esc, a panel or a pointer gone far puts it away
   let pin = null;           // { id, x, y }
+  let petCard = null;       // the pinned pet card: { owner, root, lines, acts: [{ type, el }] } (renderPet)
   // a card holding a button stays where the long press left it: the finger that comes to tap it must not drag it away
   const pinned = (e) => !tip.hidden && tip.contains(e.target);
   window.addEventListener('pointermove', (e) => {
@@ -1172,7 +1173,7 @@ export function createTips(S) {
     tip.style.setProperty('--tail-x', `${Math.max(14, Math.min(r.width - 14, x - left))}px`);
     tip.style.transform = `translate3d(${left}px, ${Math.round(top)}px, 0)`;
   }
-  function hide() { tip.hidden = true; tip.replaceChildren(); tip.className = 'tip'; pull = null; fin = null; fert = null; pin = null; }
+  function hide() { tip.hidden = true; tip.replaceChildren(); tip.className = 'tip'; pull = null; fin = null; fert = null; pin = null; petCard = null; }
   // the level-up celebration (life-feel's body.celebrating) puts the world card away: it covered the star's number and
   // "Level up!" for the whole celebration when a stroke ended on the field (QA r1 S-22); the next hover brings it back
   let partyPick = null;      // the card the celebration put away: it comes back on the next pointer move after it
@@ -1431,43 +1432,86 @@ export function createTips(S) {
     if (pin) placeAt(pin.x, pin.y - 16);
     else placeAt(mouse.x, mouse.y - 16);
   }
-  /** The pinned world card keeps pet care and play available to both farmers. */
+  /**
+   * The pinned world card keeps pet care and play available to both farmers (2026-12-04 rework): one compact row of
+   * small icon buttons under the pet's name, built once per pinned pet and refreshed in place. Rebuilding the card
+   * every second (the old way) detached a button under the pointer, so a click could be lost, and four full-width
+   * buttons made a 300 x 330 px card that covered the dog, both farmers and half a phone screen. A press closes the
+   * card so the dog's jump, wag or meal plays in plain sight; a button the rules would refuse is dimmed and says why.
+   */
   let stayBtn = null;
+  const PET_ACTS = [['petPet', '🤚', 'home.pets.pet'], ['feedPet', '🦴', 'hud.pet.feed'], ['playWithDog', '🎾', 'hud.pet.playShort']];
   function renderPet(pt) {
     const actionable = Boolean(pin && pin.id === pickKey(worldPick));
     const stay = (pt.mine || stayForOthers()) && actionable && can5('petStay') ? stayButton(pt) : null;
     if (!stay) stayBtn = null;
-    const actions = actionable ? h('div.tip-pet-actions',
-      petAction(pt, 'petPet', 'home.pets.pet'),
-      petAction(pt, 'feedPet', 'hud.pet.feed'),
-      pt.face.kind === 'dog' ? petAction(pt, 'playWithDog', 'hud.pet.play') : null,
-      stay) : null;
-    const focused = tip.contains(document.activeElement) ? document.activeElement.dataset.petAction : null;
-    tip.className = 'tip wtip wtip-pet';
-    tip.replaceChildren(
-      h('div.t', h('span.tip-pet-face', petFace(pt.face.kind, pt.face.breed, { size: 34 })), pt.title),
-      ...pt.lines.map((l) => h('div.s', l)),
-      ...(actions ? [actions] : []));
-    if (focused) tip.querySelector(`[data-pet-action="${focused}"]`)?.focus({ preventScroll: true });
+    const fresh = !petCard || petCard.owner !== pt.owner || petCard.actionable !== actionable || !tip.contains(petCard.root)
+      || petCard.kind !== pt.face.kind || petCard.stay !== Boolean(stay);
+    if (fresh) {
+      const acts = actionable ? PET_ACTS.filter(([type]) => type !== 'playWithDog' || pt.face.kind === 'dog')
+        .map(([type, emoji, label]) => ({ type, el: petAction(pt, type, emoji, label) })) : [];
+      const lines = h('div.tip-pet-lines');
+      const root = h('div.tip-pet-card',
+        h('div.t', h('span.tip-pet-face', petFace(pt.face.kind, pt.face.breed, { size: 34 })), h('span.tip-pet-name')),
+        lines,
+        actionable ? h('div.tip-pet-actions', ...acts.map((a) => a.el), stay) : null);
+      petCard = { owner: pt.owner, root, lines, acts, actionable, kind: pt.face.kind, stay: Boolean(stay) };
+      tip.className = 'tip wtip wtip-pet';
+      tip.replaceChildren(root);
+    }
+    petCard.root.querySelector('.tip-pet-name').textContent = pt.title;
+    const said = pt.lines.join('\n');
+    if (petCard.said !== said) { petCard.said = said; petCard.lines.replaceChildren(...pt.lines.map((l) => h('div.s', l))); }
+    for (const a of petCard.acts) {
+      const code = probe(S.store, a.type, { owner: pt.owner });
+      const why = code === null ? '' : code === 'ALREADY_DONE' ? tt('hud.pet.doneToday')
+        : code === 'NO_ITEMS' ? tt('hud.pet.needTreat') : code === 'NOT_READY' ? tt('hud.pet.busyShort') : '';
+      a.el.classList.toggle('is-off', code !== null);
+      a.el.setAttribute('aria-disabled', code !== null ? 'true' : 'false');
+      a.el.title = why;
+      a.el.dataset.why = why;
+    }
     tip.classList.toggle('has-act', actionable);
     tip.classList.toggle('pinned', Boolean(pin));
     tip.hidden = false;
-    if (pin) placeAt(pin.x, pin.y - 16);
+    // a pinned card sits above the pet (never on it): the click point is the pet, so lift the card clear of it
+    if (pin) placePet(pin.x, pin.y);
     else placeAt(mouse.x, mouse.y - 16);
   }
-  function petAction(pt, type, label) {
-    return h('button.btn.btn--paper.btn--small.tip-act', { type: 'button', dataset: { petAction: type },
+  /** Above the pet with a clear gap, else below it with the same gap: the card never sits on the pet itself. */
+  function placePet(x, y) {
+    const r = tip.getBoundingClientRect();
+    const gap = 34;
+    const left = Math.max(8, Math.min(innerWidth - r.width - 8, Math.round(x - r.width / 2)));
+    let top = y - gap - r.height;
+    const below = top < 8;
+    if (below) top = Math.min(innerHeight - r.height - 8, y + gap);
+    tip.classList.toggle('below', below);
+    tip.style.setProperty('--tail-x', `${Math.max(14, Math.min(r.width - 14, x - left))}px`);
+    tip.style.transform = `translate3d(${left}px, ${Math.round(top)}px, 0)`;
+  }
+  function petAction(pt, type, emoji, label) {
+    return h('button.btn.btn--paper.btn--small.tip-act.tip-pet-act', { type: 'button', dataset: { petAction: type },
       on: { click: (event) => {
         event.stopPropagation();
+        const el = event.currentTarget;
+        // a dimmed button says why instead of acting (the rules would refuse it anyway)
+        if (el.classList.contains('is-off')) {
+          if (el.dataset.why) S.ui?.toast?.(el.dataset.why, { kind: 'info', ms: 2400 });
+          return;
+        }
         const { px, pz } = worldPick ?? {};
         const at = Number.isFinite(px) && Number.isFinite(pz) ? { x: Math.floor(px), z: Math.floor(pz) } : null;
+        tooltip(null, { force: true });
         S.controller?.do?.(type, { owner: pt.owner }, at);
-      } } }, tt(label));
+      } } }, h('span.ico', { 'aria-hidden': 'true' }, emoji), h('span.lbl', tt(label)));
   }
   function stayButton(pt) {
     if (!stayBtn || stayBtn.owner !== pt.owner) {
-      const label = h('span');
-      const el = h('button.btn.btn--paper.btn--small.tip-act.tip-stay', { type: 'button', dataset: { petAction: 'stay' } }, label);
+      const label = h('span.lbl');
+      const ico = h('span.ico', { 'aria-hidden': 'true' });
+      const el = h('button.btn.btn--paper.btn--small.tip-act.tip-pet-act.tip-stay', { type: 'button', dataset: { petAction: 'stay' } }, ico, label);
+      el._ico = ico;
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         const st = S.store.state;
@@ -1479,6 +1523,7 @@ export function createTips(S) {
       stayBtn = { owner: pt.owner, el, label };
     }
     stayBtn.label.textContent = pt.stay ? tt('home.pets.come') : tt('home.pets.stay');
+    stayBtn.el._ico.textContent = pt.stay ? '🐾' : '🏠';
     stayBtn.el.dataset.stay = pt.stay ? 'come' : 'stay';
     return stayBtn.el;
   }

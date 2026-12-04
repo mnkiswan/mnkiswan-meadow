@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bedroomPose, castMotion, GESTURE_TIME } from '../public/js/render/cast-motion.js';
+import { bedroomPose, castMotion, GESTURE_TIME, BEDROOM_GESTURE, BEDROOM_LYING } from '../public/js/render/cast-motion.js';
 import en from '../public/js/i18n/en/moments.js';
 import pl from '../public/js/i18n/pl/moments.js';
 
@@ -42,6 +42,37 @@ test('bedside choreography approaches gently from both seats and returns without
       assert.ok(pose.sway * side > 0, 'the two figures lean toward each other');
     }
     assert.ok(Math.abs(bedroomPose(kind, length / 2, 1).yaw + bedroomPose(kind, length / 2, -1).yaw) < .001);
+  }
+});
+
+test('every bedroom moment plays, then both sit back on their marks; the lying ones lie down and get up again', () => {
+  const rest = { [-1]: bedroomPose(null, 0, -1), [1]: bedroomPose(null, 0, 1) };
+  for (const [kind, gesture] of Object.entries(BEDROOM_GESTURE)) {
+    const length = GESTURE_TIME[gesture];
+    assert.ok(length > 3, `${kind} lasts long enough to see`);
+    for (const side of [-1, 1]) {
+      for (const role of ['a', 'b']) {
+        const mid = bedroomPose(kind, length / 2, side, false, role);
+        const end = bedroomPose(kind, length, side, false, role);
+        assert.equal(mid.active, true);
+        assert.equal(mid.gesture, gesture);
+        assert.equal(end.active, false);
+        assert.equal(end.x, rest[side].x, `${kind} ends on the resting mark`);
+        assert.equal(end.z, rest[side].z);
+        for (const t of [0, length * .25, length / 2, length * .9]) {
+          const p = bedroomPose(kind, t, side, false, role);
+          assert.ok(p.x > 3.6 && p.x < 6.4 && p.z > 1 && p.z < 3.6, `${kind} stays on the bed`);
+          const pose = castMotion(t, 0, p.gesture, p.age, null, p.stance, false, p.extra);
+          assert.ok(pose.limbs.flat().every(Number.isFinite), `${kind} limbs are numbers`);
+        }
+        if (BEDROOM_LYING.has(gesture)) {
+          assert.equal(mid.lie, 1, `${kind}: lying in the middle`);
+          assert.equal(bedroomPose(kind, 0, side, false, role).lie, 0, `${kind}: starts seated`);
+          assert.ok(bedroomPose(kind, length - .02, side, false, role).lie < .01, `${kind}: sits up at the end`);
+          assert.equal(mid.roll, -side, 'they face each other');
+        } else assert.equal(mid.lie, 0);
+      }
+    }
   }
 });
 

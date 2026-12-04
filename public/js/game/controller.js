@@ -559,6 +559,17 @@ export function createController({
   }
   // going into the farmhouse ends the other modes (the dock, the matchmaker), whoever started it (a panel, the Hand)
   interior.on('change', (r) => { if (r.going) { leaveDock('room'); pairing.cancel(); } });
+  // an invitation answered from the farm: once my farmer is in the bedroom (and the server has heard so), say yes
+  let bedAnswer = null;            // { kind, until }
+  let dreamSaid = false;           // the "you dream of them" line, once a session
+  interior.on('change', (r) => {
+    if (!bedAnswer || !r.inside || !r.bedroom) return;
+    const { kind, until } = bedAnswer;
+    bedAnswer = null;
+    if (performance.now() > until) return;
+    avatar.flush?.();
+    setTimeout(() => { if (interior.bedroom) romance(kind); }, 450);
+  });
 
   function verbOpts(verb) {
     return verb === 'plant' || verb === 'goldenPlant' ? { crop: tool.crop } : {};
@@ -1827,10 +1838,31 @@ export function createController({
     }
     if (COOP.home.bedroom.includes(kind) || (kind === 'goodnight' && interior.bedroom)) {
       const id = farmhouseId();
-      if (!id || !interior.bedroom) { toast(i18n.t('game.room.bedroomTogether'), { kind: 'love' }); return false; }
+      if (!id) { toast(i18n.t('game.room.bedroomTogether'), { kind: 'love' }); return false; }
+      // answering from the farm (2026-12-04): "Cuddle together" on the partner's invitation walks me in and up to the
+      // bedroom, then says yes there (it used to only say "join your partner in the bedroom first")
+      if (!interior.bedroom) {
+        if (!COOP.home.bedroom.includes(kind)) { toast(i18n.t('game.room.bedroomTogether'), { kind: 'love' }); return false; }
+        dismount();
+        leaveSeat('home');
+        const r = interior.enter({ bedroom: true });
+        if (!r.ok) { toast(i18n.t('game.room.bedroomTogether'), { kind: 'love' }); return false; }
+        bedAnswer = { kind, until: performance.now() + COOP.home.windowMs };
+        return true;
+      }
+      // the partner is away (or this is the browser edition's companion): the moment plays here, a sweet dream of
+      // them; the rules are not asked (the Hearts need the two of you)
+      if (view.partner?.isOnline?.(pid) === false) {
+        interior.playBedroomMoment({ e: 'homeMoment', kind, a: me(), b: pid }, store.now());
+        if (kind === 'bed_night') import('../ui/romance.js').then((m) => m.fadeToBlack('night', { name, delay: 3600, ms: 6400 }));
+        if (!dreamSaid) { dreamSaid = true; toast(i18n.t('social.romance.dream', { name }), { kind: 'love', ms: 4500 }); }
+        return true;
+      }
       // The server checks both players' room presence. A delayed peer overlay must not block an acceptance.
       avatar.flush?.();
-      const res = doAct('homeMoment', { kind, id });
+      // actHere, never doAct: doAct walks my farmer to the farmhouse door, and walking ends the 'bedroom' activity, so
+      // the server saw me leave the room and refused the partner's "yes" (NOT_READY) every time
+      const res = actHere('homeMoment', { kind, id });
       return res.ok;
     }
     if (COOP.home.kinds.includes(kind)) {

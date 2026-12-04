@@ -305,7 +305,12 @@ export function homeCode(state, pid, kind, id, now, ext = null) {
   const near = ext && ext.near;
   if (Number.isFinite(near) && near > COOP.home.reach10) return ERR.TOO_FAR;
   if (COOP.home.bedroom.includes(kind)) {
-    if (ext?.bedroom && (!ext.bedroom.includes(pid) || !othersOf(state, pid).some((p) => ext.bedroom.includes(p)))) return ERR.NOT_READY;
+    // asking needs only me in the bedroom (the partner may be out on the farm: their "yes" walks them in); saying yes
+    // needs the two of us there
+    const j = state.farm.coop?.home;
+    const answering = Boolean(j && j.by !== pid && j.k === kind && now - j.at <= COOP.home.windowMs);
+    if (ext?.bedroom && (!ext.bedroom.includes(pid)
+      || (answering && !othersOf(state, pid).some((p) => ext.bedroom.includes(p))))) return ERR.NOT_READY;
     return null;
   }
   if (capUsed(state, pid, kind, dayOf(state, now)) >= COOP.home.perDay) return ERR.ALREADY_DONE;
@@ -327,7 +332,25 @@ export const homeMoment = {
       && (bedroom || capUsed(tx.state, j.by, a.kind, dayOf(tx.state, ctx.now)) < H.perDay)) {
       tx.set(['farm', 'coop', 'home'], null);
       if (bedroom) {
-        tx.emit({ e: 'homeMoment', kind: a.kind, id: a.id, a: j.by, b: ctx.pid, hearts: 0, dish: null, until: null, by: ctx.pid });
+        // endless, but the first of each kind a farm day warms the love level (2026-12-04)
+        const day = dayOf(tx.state, ctx.now);
+        const n = H.bedHearts?.[a.kind] ?? H.bedHearts?.default ?? 0;
+        let hearts = 0;
+        let until = null;
+        for (const pid of [j.by, ctx.pid]) {
+          if (n > 0 && capTake(tx, pid, a.kind, 1, day, 1) > 0) {
+            hearts = n;
+            addHearts(tx, pid, n);
+            tx.emit({ e: 'hearts', pid, n, why: a.kind });
+            if (a.kind === 'bed_night' && H.bedNight?.sparkMs) {
+              until = ctx.now + H.bedNight.sparkMs;
+              const cur = tx.get(['players', pid, 'spark']);
+              if (!(Number.isSafeInteger(cur) && cur >= until)) tx.set(['players', pid, 'spark'], until);
+            }
+          }
+        }
+        tx.emit({ e: 'homeMoment', kind: a.kind, id: a.id, a: j.by, b: ctx.pid, hearts, dish: null, until, by: ctx.pid });
+        if (hearts > 0 && a.kind === 'bed_night') feedAdd(tx, ctx, { k: 'moment', m: 'goodnight', a: j.by, b: ctx.pid });
         return;
       }
       const day = dayOf(tx.state, ctx.now);

@@ -108,6 +108,10 @@ export default {
   // wave 5: a pet's world card (hud.js petTip)
   'hud.pet.feed': 'Nakarm',
   'hud.pet.play': 'Pobaw się',
+  'hud.pet.playShort': 'Zabawa',
+  'hud.pet.doneToday': 'Już dziś zrobione',
+  'hud.pet.needTreat': 'Potrzebny smakołyk z Kuchni',
+  'hud.pet.busyShort': 'Zajęty dzisiejszym znaleziskiem',
   'hud.pet.asleep': 'Śpi 💤 do rana',
   'hud.pet.stays': 'Zostaje w domu: {home:lc} 🏠',
   'hud.pet.staysAny': 'Zostaje w domu 🏠',

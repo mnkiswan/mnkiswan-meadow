@@ -445,7 +445,7 @@ function syncPresent() {
   if (inside) pids.push(store.pid);
   const bedroom = controller.interior?.bedroom;
   if (peerTools.get(partner) === (bedroom ? 'bedroom' : 'indoors')
-      || (inside && !bedroom && view.partner.isOnline?.(partner) === false)) pids.push(partner);
+      || (inside && view.partner.isOnline?.(partner) === false)) pids.push(partner);
   const k = `${bedroom ? 'bedroom' : 'hall'}:${pids.join(',')}`;
   if (k === lastPresent) return;
   lastPresent = k;

@@ -1106,6 +1106,18 @@ function relocalize() {
 }
 
 /** World feedback the shell reacts to (partner heads-ups, hearts). The Level-up Bloom is a celebration (levelup.js). */
+/** The partner's open invitations ("Emilia would like to cuddle" + its answer button), put away once a moment plays. */
+const invites = new Set();
+function keepInvite(el) {
+  if (!el) return;
+  for (const old of invites) if (!old.isConnected) invites.delete(old);
+  invites.add(el);
+}
+function dropInvites() {
+  for (const el of invites) el.remove();
+  invites.clear();
+}
+
 function onFx(ev, by, at) {
   if (!ev || !mods) return;
   const st = S.store.state;
@@ -1156,29 +1168,46 @@ function onFx(ev, by, at) {
       // 2026-12-03: one press on the toast answers it (no hunting for the same emote on the wheel within 10 s)
       if (COOP.home.bedroom.includes(ev.kind)) {
         if (other) {
-          mods.toasts.toast(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), {
+          keepInvite(mods.toasts.toast(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), {
             kind: 'love', ms: COOP.home.windowMs,
             action: { label: t(`shell.moment.answer.${ev.kind}`), fn: () => S.controller.romance(ev.kind) },
-          });
+          }));
         } else if (by === S.store.pid) {
-          mods.toasts.toast(t('game.room.inviteSent'), { kind: 'love', ms: 4000 });
+          keepInvite(mods.toasts.toast(t('game.room.inviteSent'), { kind: 'love', ms: 4000 }));
         }
         return;
       }
       if (other && ['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'goodnight', 'date', 'piggyback', 'feed', 'anniversary'].includes(ev.kind)) {
-        mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), {
+        keepInvite(mods.toasts.toast(touchText(t(`shell.moment.wait.${ev.kind}`, { name: other.name }), touchPlayer(S.controller)), {
           kind: 'love', ms: 9000,
           action: { label: t(`shell.moment.answer.${ev.kind}`), fn: () => (S.controller.romance ? S.controller.romance(ev.kind) : S.controller.emote?.(ev.kind)) },
-        });
+        }));
+      }
+      return;
+    case 'moment':
+      // the moment happened: the partner's "would like to ..." card has nothing left to answer
+      if (ev.a !== S.store.pid && ev.b !== S.store.pid) return;
+      dropInvites();
+      // and the camera comes in close to the two of them for it (a slow dance is the longest)
+      if (S.controller?.options?.momentCam !== false) {
+        const pa = S.view.partner?.pose?.(ev.a);
+        const pb = S.view.partner?.pose?.(ev.b);
+        if (pa && pb) S.view.momentCam?.((pa.x + pb.x) / 2, (pa.z + pb.z) / 2, ev.kind === 'slow_dance' ? 8500 : ev.kind === 'hold_hands' || ev.kind === 'piggyback' ? 3500 : 5500);
       }
       return;
     case 'homeMoment': {
       // goodnight / a candlelit date (2026-12-03): fade to black on both farmers' screens
       const me = S.store.pid;
       if (ev.a !== me && ev.b !== me) return;
+      dropInvites();
       const partner = ev.a === me ? ev.b : ev.a;
       if (COOP.home.bedroom.includes(ev.kind)) {
         S.controller.interior.playBedroomMoment(ev, at);
+        // the night together: they lie down, the lamp goes low, then the screen fades to black (never explicit)
+        if (ev.kind === 'bed_night') {
+          const name = st?.players?.[partner]?.name ?? t('common.partner');
+          import('./romance.js').then((m) => m.fadeToBlack('night', { name, delay: 3600, ms: 6400 }));
+        }
         return;
       }
       const name = st?.players?.[partner]?.name ?? t('common.partner');
@@ -1218,7 +1247,8 @@ export function heartsLine(state, me, ev) {
   const partner = Object.keys(state?.players ?? {}).find((p) => p !== me);
   if (!partner) return null;
   const them = state.players[partner]?.name ?? t('common.partner');
-  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake', 'cake', 'stargaze', 'hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'cuddle', 'goodnight', 'date', 'letter', 'piggyback', 'feed', 'anniversary'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them }) : '';
+  const why = ['thanks', 'team', 'tend', 'highFive', 'keepsake', 'cake', 'stargaze', 'hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'cuddle', 'goodnight', 'date', 'letter', 'piggyback', 'feed', 'anniversary'].includes(ev.why) ? t(`shell.hearts.${ev.why}`, { name: them })
+    : typeof ev.why === 'string' && ev.why.startsWith('bed_') ? t('shell.hearts.bedroom', { name: them }) : '';
   return `+${ev.n} ♥${why ? `  ${why}` : ''}`;
 }
 
