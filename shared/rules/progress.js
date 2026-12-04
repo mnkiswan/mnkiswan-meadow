@@ -92,6 +92,7 @@ export const GOALS_EVENTS = Object.freeze({
   challengeStarted: 'week, tpl, target',
   weekRolled: 'week, streak, best, skips          (_rollover started a new week; Farm Weeks counted)',
   noted: 'id, x, z, by',
+  codeRedeemed: 'code, coins, acorns, by             (a secret code paid its gift: actions/codes.js)',
   unnoted: 'id, by',
   thanked: 'i, to, by, hearts',
   keepsake: 'item, to, by, id, x, z, note?        (release 1.0: a wrapped surprise left on the porch, farm.gifts[id])',

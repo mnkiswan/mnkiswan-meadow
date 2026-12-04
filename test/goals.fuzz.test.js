@@ -48,6 +48,7 @@ function randomGoalsAction(rnd, s, bench, hen) {
     case 'moment': return [type, { kind: pick(['hug', 'kiss', 'slow_dance', 'smooch', 'hold_hands', 'massage', 'piggyback', 'feed']) }];
     case 'loveLetter': return [type, { text: pick(['hi ♥', 'see you at the pond', '']) || 'x' }];
     case 'readLetter': return [type, {}];
+    case 'redeemCode': return [type, { code: pick(['motherlode', 'Acorns', 'nope']) }];
     case 'carryEnd': return [type, {}];
     case 'cuddle': return [type, { id: bench }];
     case 'homeMoment': return [type, { kind: pick(['goodnight', 'date', 'anniversary']), id: Object.keys(s.farm.objects).find((k) => s.farm.objects[k].def === 'farmhouse') ?? 'none' }];

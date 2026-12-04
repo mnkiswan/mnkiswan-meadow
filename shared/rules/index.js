@@ -105,8 +105,10 @@ import * as goalsPerks from './actions/perks.js';
 import * as goalsTrack from './actions/track.js';
 import * as goalsDuel from './actions/duel.js';
 import * as goalsGrandma from './actions/grandma.js';
+// owner request 2026-12-04: secret codes (Settings › Our farm)
+import * as goalsCodes from './actions/codes.js';
 const GOALS_FAMILIES = [goalsOrders, goalsQuests, goalsRibbons, goalsDaily, goalsSocial, goalsCoop, goalsTutorial,
-  goalsFair, goalsBarge, goalsAlbum, goalsFolk, goalsMemory, goalsPerks, goalsTrack, goalsDuel, goalsGrandma];
+  goalsFair, goalsBarge, goalsAlbum, goalsFolk, goalsMemory, goalsPerks, goalsTrack, goalsDuel, goalsGrandma, goalsCodes];
 // <<< goals actions
 
 const isAction = (v) => v && typeof v === 'object' && v.schema && typeof v.check === 'function' && typeof v.apply === 'function';
