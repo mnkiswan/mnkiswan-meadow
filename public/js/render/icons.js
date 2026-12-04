@@ -64,7 +64,12 @@ export function hasIcon(id) { return Object.hasOwn(modBig, id) || !!(manifest &&
 
 export function iconIds() { return [...(manifest ? Object.keys(manifest.ids) : []), ...Object.keys(modBig)]; }
 
+// The itch.io edition (tools/build-itch.mjs, <meta name="hh-icons-one-size">) ships only the 128 px icons (itch.io
+// allows 1000 files per web game): a 64 px request takes the 128 px file, which the page draws smaller.
+const ONE_SIZE = Boolean(globalThis.document?.querySelector?.('meta[name="hh-icons-one-size"]'));
+
 export function iconUrl(id, size = 128) {
+  if (ONE_SIZE) size = 128;
   if (typeof id === 'string' && Object.hasOwn(modBig, id)) return size <= 64 ? modSmall[id] ?? modBig[id] : modBig[id];
   const known = !manifest || Object.hasOwn(manifest.ids, id);
   const name = known && typeof id === 'string' && /^[a-z0-9_]{1,40}$/.test(id) ? id : FALLBACK_ICON;
