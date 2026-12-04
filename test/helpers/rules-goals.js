@@ -22,7 +22,9 @@ export const GOALS_PLAYER_ACTIONS = Object.freeze(['orderFill', 'orderDiscard', 
   // M2 (wave 3): perks, the Seasonal Ribbon Track, season coats, the Friendly Duel
   'perkPick', 'perkRespec', 'trackClaim', 'coatWear', 'duelInvite', 'duelAccept', 'duelDecline', 'duelCancel',
   // wave 4: a perk given back for Acorns
-  'perkRefund']);
+  'perkRefund',
+  // owner request 2026-12-04: secret codes
+  'redeemCode']);
 
 /** A 2026-10-05 Monday 10:00 in Europe/Sofia (UTC+3): a clean week start for period tests. */
 export const MONDAY = Date.UTC(2026, 9, 5, 7, 0, 0);

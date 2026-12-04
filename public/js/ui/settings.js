@@ -17,7 +17,8 @@ import { assetUrl } from '../net/asset-base.js';
 import { h, kv } from './dom.js';
 import { LAYOUT_Q } from './layout.js';
 import { farmName } from '../../../shared/brand.js';
-import { t, liveRows, live, lang, setLang, LANGS, LANG_NAMES, fmtPct } from '../i18n/index.js';
+import { t, liveRows, live, lang, setLang, LANGS, LANG_NAMES, fmtPct, fmtNum } from '../i18n/index.js';
+import { codeGift } from '../../../shared/rules/actions/codes.js';
 
 const KEY = 'hh.settings';
 const REDUCE_Q = '(prefers-reduced-motion: reduce)';
@@ -386,6 +387,29 @@ export function createSettings(S) {
     return row;
   }
 
+  /** Settings › Our farm › Secret code (owner request 2026-12-04): 'motherlode' 50,000 coins, 'acorns' 100 Acorns. */
+  function codeRow(ctx) {
+    const input = h('input.field', { type: 'text', maxlength: '32', placeholder: t('settings.code.ph'), 'aria-label': t('settings.code'),
+      autocomplete: 'off', spellcheck: 'false', dataset: { code: 'input' } });
+    const use = () => {
+      const gift = codeGift(input.value);
+      if (!gift) { S.ui.toast(t('settings.code.bad'), { kind: 'info' }); input.select(); return; }
+      const res = ctx.act ? ctx.act('redeemCode', { code: gift.code }) : S.store.act('redeemCode', { code: gift.code });
+      if (!res || !res.ok) return;                 // the controller already said why
+      input.value = '';
+      if (gift.coins > 0) S.ui.toast(t('settings.code.coins', { coins: fmtNum(gift.coins) }), { kind: 'love', ms: 3000 });
+      if (gift.acorns > 0) S.ui.toast(t('settings.code.acorns', { acorns: fmtNum(gift.acorns) }), { kind: 'love', ms: 3000 });
+    };
+    // typed letters belong to the field, never to the game's hotkeys (W A S D, the tool numbers)
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); use(); }
+    });
+    return h('div.set-row', h('span.lbl', t('settings.code')), h('div.set-inline', input,
+      h('button.btn.btn--sky.btn--small', { type: 'button', dataset: { code: 'use' }, on: { click: use } }, t('settings.code.use'))),
+    h('span.help', t('settings.code.help')));
+  }
+
   S.ui.panels.register('settings', {
     get title() { return t('settings.title'); },
     size: 'wide',
@@ -461,6 +485,7 @@ export function createSettings(S) {
           ...(S.invite ? S.invite.settingsRows(ctx) : [h('div.set-row', h('span.lbl', t('settings.farm.screen')), h('div',
             h('button.btn.btn--paper.btn--small', { type: 'button', on: { click: () => S.ui.switchFarmer?.() } }, t('settings.farm.switch'))),
           h('span.help', t('settings.farm.switchHelp')))]),
+          codeRow(ctx),
         );
         if (S.ideas) grid.append(...S.ideas.settingsRows(ctx));
         // the privacy note, and (multi-farm mode) "Delete this farm now": ui/privacy.js
